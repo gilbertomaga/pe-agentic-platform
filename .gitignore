@@ -24,3 +24,8 @@ junit.xml
 .coverage
 .coverage.*
 scans/
+scorecard/runs.json
+scorecard/scorecard.md
+scorecard/scorecard.json
+gh-runs.json
+gh-runs.tmp.json

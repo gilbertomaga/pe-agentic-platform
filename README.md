@@ -177,6 +177,12 @@ sandbox tests skipped and a suite that skipped them proves nothing about contain
 
 ## Reading it
 
+`scorecard/measures.toml` is the map of the six performance measures: what each asks, where its
+number comes from, what it is a share of, and what movement is measured against. One of the six has
+no source and says so, in its place among the six, because a gap at the end of a list of five is
+invisible. `python -m scorecard.report` renders them together, with the conflicts between them
+computed rather than described.
+
 `docs/assurance-case.md` is the place to start if the question is what this platform claims and
 why that claim should be believed. It is generated from the argument in `assurance/case.toml` and
 the control catalog, and the build fails if it ever stops matching them, so it is either current

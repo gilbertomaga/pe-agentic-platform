@@ -27,6 +27,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      # The scorecard's velocity and reliability measures are this workflow's own run history,
+      # read from the forge rather than asserted by the platform about itself.
+      actions: read
     steps:
       # The whole history, because the secret scan reads every commit. A secret is removed from
       # the tip and stays in the history, which is where anybody looking for one would look.
@@ -266,6 +269,27 @@ jobs:
             cosign sign-blob --yes --bundle "$bundle.sigstore.json" "$bundle"
           done
 
+      # The platform as a product: six measures at once. Velocity and reliability come from
+      # this workflow's own history, which the platform cannot see and the forge can, so they
+      # are collected the way the assurance evidence is, by reading what something else
+      # produced. Leverage has no source and says so, in its place among the six.
+      - name: The platform as a product
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --limit 200 --workflow containment.yml \
+            --json name,conclusion,headSha,createdAt,updatedAt > gh-runs.json
+          python -m scorecard.collect runs --from gh-runs.json --out scorecard/runs.json
+          for bundle in bundles/*.json; do
+            [ -e "$bundle" ] || continue
+            python -m scorecard.report --runs scorecard/runs.json \
+              --bundle "$bundle" --out scorecard/scorecard.md \
+              --json scorecard/scorecard.json
+            cat scorecard/scorecard.md >> "$GITHUB_STEP_SUMMARY"
+            break
+          done
+
       - name: Keep the bundle and its evidence with the build that produced them
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -274,6 +298,8 @@ jobs:
           path: |
             bundles/
             evidence/
+            scorecard/scorecard.md
+            scorecard/scorecard.json
             scans/trivy.json
             scans/bandit.json
             sbom-sandbox-image.cdx.json

@@ -887,3 +887,61 @@ the wrong way round: a test that reads build output is a test about whatever bui
 ran, and it fails in the one place a suite most needs to be trustworthy. The bundle is built in
 the test now, and a structural test fails the build if any test file reads from a directory the
 repository ignores.
+
+
+## D20 · The measure with no source stays on the card
+
+**2026-12-03 · scorecard**
+
+Six performance measures at once, with adoption as the north star. The failure this is written
+against is not a missing number. It is five green numbers where the sixth was quietly dropped
+because nobody could compute it, read by somebody who now believes the platform is doing well on
+everything that matters.
+
+**So leverage reads `not_available`, in its place among the six.** A leverage ratio on a platform
+with one user is not a small number, it is not a number at all, and writing 1:1 would be
+arithmetic standing in for evidence. The code refuses to attach a value to it: not a zero, not a
+dash, not a hopeful ratio. A gap in the middle of six is a finding. A gap at the end of a list of
+five is invisible.
+
+**The map was written before anything was instrumented**, and that order was the decision.
+Instrument first and the dashboard gets built around whatever was easy to emit, and then the
+measures get chosen from what the dashboard happens to show. That is how a platform ends up
+measured on infrastructure health with a product label on it. So `scorecard/measures.toml` states,
+for each measure, the question it answers in the user's terms, the source specific enough to go and
+check, what it is a share of, and what movement is measured against. Four things fail at load, and
+the one that does the work is the denominator, for the same reason the control catalog refuses a
+control that says nothing about its framework mapping: silence reads as whatever the reader
+assumes.
+
+**Exactly six carry `of_the_six` and exactly one is the north star.** A scorecard with five on it
+is not short by a number, it is a different claim about the platform, and two north stars cannot
+say the thing the discipline exists to say, which is that perfect reliability with no adoption is
+failing.
+
+**Conflicts are computed rather than written, and the first one fired immediately.** Containment
+reads a hundred percent, and it reads that because nothing can execute outside the runtime, so
+everything that comes to the platform is contained by construction. The interesting part is the
+denominator: the agents that never came are not in it. Containment cannot fall no matter how far
+adoption does. Nobody writes that sentence into a summary by hand, which is the argument for
+computing the pairs instead of describing the measures one at a time.
+
+**Lead time is the measure that had to be reported with its limit attached.** On a repository with
+one author and no review, the time from writing a change to it being green is the time the pipeline
+takes. It measures the pipeline, not the delivery system, and putting it on a product scorecard as
+if it measured the second is exactly the vanity metric the discipline warns about. Dropping it
+would have been the easier choice and the wrong one: it is a DORA measure and its absence would
+need explaining too. It is reported with the sentence attached.
+
+**Consecutive red runs collapse into one incident.** Counting each separately turns one problem
+somebody fixed on the third attempt into three incidents with a flattering mean, which is how this
+measure gets gamed without anybody deciding to game it. Three incidents so far, all real, and the
+MTTR is falling because the third one was mine from this morning and took seven minutes.
+
+**Velocity and reliability come from the forge.** The platform cannot see its own delivery history
+and the forge can, so the run history is collected the way the assurance evidence is collected, by
+reading what something else produced rather than by asserting it. The collector matches each run to
+the commit it ran against, because lead time starts when the change was written and only git knows
+that. A run whose commit is not in the clone is marked rather than dated from the run, since a lead
+time measured from when the pipeline noticed a change is the pipeline's latency wearing a delivery
+measure's name.

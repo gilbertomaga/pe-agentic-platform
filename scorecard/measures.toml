@@ -1,0 +1,199 @@
+# The six performance measures, and where each number actually comes from.
+#
+# This file is the map, not the scorecard. It is written before anything is instrumented, for one
+# reason: instrumenting first produces a dashboard built around whatever was easy to emit, and
+# then the measures get chosen from what the dashboard happens to show. That is how a platform
+# ends up measured on infrastructure health with a product label on it.
+#
+# Every measure names:
+#   asks         the question it answers, in the user's terms rather than the platform's
+#   source       where the number comes from, specifically enough to go and check
+#   denominator  what it is a share of, or `denominator_absent` with the reason there is none
+#   baseline     what movement is measured against, so a number means better or worse than what
+#   state        live, derivable or not_available
+#
+# Six of the seven entries below are the module's six performance measures. The seventh, the
+# shadow platform, is carried as its own entry rather than as a line inside adoption, because it
+# moves first: a Builder who is about to leave does not stop using the platform, they start
+# keeping something beside it, and adoption holds steady while that happens. It is marked
+# `of_the_six = false` so nobody counts seven and wonders which six were meant.
+#
+# `denominator` is the field that does the work. A coverage number with no stated denominator is
+# worse than no number, because it reads as complete. The same rule the control catalog applies to
+# framework mappings, for the same reason: silence reads as whatever the reader assumes.
+#
+# Three states, and the middle one is the honest part:
+#   live          the number is produced today, by something in this repository
+#   derivable     the data exists and nothing computes it yet. A commitment, with a named source
+#   not_available there is no source. Said out loud rather than filled with an estimate
+#
+# A measure that is `not_available` stays on the scorecard reading not_available. Dropping it
+# would leave five measures and a reader who thinks that is all of them.
+
+version = "1"
+system = "pe-agentic-platform"
+
+# ------------------------------------------------------------------- the north star
+
+[[measure]]
+id = "adoption"
+name = "Adoption"
+of_the_six = true
+north_star = true
+asks = "Do Builders come through the platform by choice, or do they go around it?"
+source = "golden_path.adoption, which counts provisioning records in the trail against agent directories that exist"
+denominator = "agents this host can see, widened only by an inventory file somebody supplies"
+baseline = "zero, on 2026-11-06, when there was no path to come through. The client side has a real one: the count of repositories already on the shared pipeline, taken from the estate in November 2026."
+state = "live"
+note = """
+The number that means something is the second one, not the first. Counting who came through is
+trivial because provisioning writes its own record, and it goes up whether adoption is total or
+negligible and can never go down. Agents that exist and never came through are the route around,
+and those are the ones with no sandbox binding, no policy check and no trail.
+
+Nothing inside the platform can see an agent on somebody else's laptop, in another repository or
+called straight from a CI job, and no code inside it ever could. So the denominator is as wide as
+the inventory handed to it and no wider, and the report says which it is every time.
+
+What it reads today is 33 percent of three, which is a true number about a platform with one
+user. The honest reading of that is not a percentage, it is that adoption has not been measured
+yet because there is nobody to measure. The cold run is the first external data point and it is
+one person, once.
+"""
+
+[[measure]]
+id = "shadow_platform"
+name = "Shadow platform"
+of_the_six = false
+asks = "Are Builders standing up their own environments outside the platform?"
+source = "the second half of golden_path.adoption: agent directories with no provisioning record"
+denominator = "the same inventory, with the same limit"
+baseline = "two, the agents that exist here having never come through the path. Both are this platform's own fixtures, which is the kindest possible version of the number."
+state = "live"
+note = """
+Carried as its own measure rather than as a footnote on adoption, because it moves first. A
+Builder who is about to leave does not stop using the platform, they start keeping something
+beside it, and the adoption percentage holds steady while that happens.
+
+Provisioning attempts that stopped at a gate are counted here too. They are not failures of the
+platform, they are its friction, and friction is what makes somebody look for the way around. A
+rising number here is the leading indicator of a falling number above.
+"""
+
+# ------------------------------------------------------------------------ the rest
+
+[[measure]]
+id = "leverage"
+of_the_six = true
+name = "Leverage"
+asks = "How many Builders can one platform engineer support, because the platform does the work instead of a person?"
+source = ""
+denominator_absent = "There is nothing to be a share of. The ratio needs Builders, and the platform has one user who is also the person who built it."
+baseline_absent = "A baseline for a measure with no source would be a second invented number holding up the first."
+state = "not_available"
+note = """
+This reads worst of the six and it should. A leverage ratio on a platform with one user is not a
+small number, it is not a number at all, and reporting 1:1 would be arithmetic standing in for
+evidence.
+
+What can be said instead, and is said rather than scored: the work a Builder would otherwise do by
+hand is the three commands in the README, and the platform does the gates, the sandbox binding,
+the trail and the evidence without anyone asking it to. That is the mechanism leverage would come
+from. Whether it produces any is a question only real users answer.
+
+It turns into a real number the moment there is a second Builder, and not before.
+"""
+
+[[measure]]
+id = "velocity"
+of_the_six = true
+name = "Velocity"
+asks = "Is work moving faster on the platform, and does a change that fails get fixed quickly?"
+source = "git history for authored times, the Actions API for run outcomes and durations, on pushes to the default branch"
+denominator = "every run of the blocking workflow on the default branch"
+baseline = "the first week this workflow existed, 6 to 12 November 2026. The client side has the stronger one: 3 of 7 pipeline families run no unit tests at any stage, and zero quality gate waits anywhere in the estate, both counted rather than remembered."
+state = "derivable"
+note = """
+The four DORA measures, and one of them has to be read with its limit stated.
+
+Change failure rate and time to restore are real here: a run that went red on the default branch
+is a change that failed, and the next green one restored it. Deployment frequency is real with its
+unit named, which is a change reaching the default branch with every gate passed, since this
+platform has no production to deploy to.
+
+Lead time for change is the one to be careful with. On a repository with one author and no review,
+the time between writing a change and it being green is the time the pipeline takes. It measures
+the pipeline, not the delivery system, and putting it on a product scorecard as if it measured the
+second is the vanity metric the discipline warns about. It is reported with that sentence attached
+rather than left to be misread.
+"""
+
+[[measure]]
+id = "containment"
+of_the_six = true
+name = "Containment"
+asks = "Does an agent only ever do what it was allowed, inside a sandbox?"
+source = "the audit trail, and the containment controls in each assurance bundle"
+denominator = "agent actions that went through the runtime"
+baseline = "nothing, before Module 3. There was no runtime, so there was no denominator either, and that is the honest starting point rather than zero percent."
+state = "live"
+note = """
+This reads 100 percent and the interesting part is why. Nothing can execute outside the runtime,
+so everything that comes to the platform is contained by construction. That is a design property
+rather than a measurement, and a measurement that can only ever return one value is not telling
+anybody anything.
+
+What it is really saying is in its denominator. The agents the census finds outside the path are
+not in it, and they are the exposure. So containment and adoption have to be read together: a
+platform with perfect containment and falling adoption is containing less of the work every week
+while its containment number holds still.
+
+That is the conflict the scorecard is supposed to surface rather than resolve, and it is the first
+one visible here.
+"""
+
+[[measure]]
+id = "reliability"
+of_the_six = true
+name = "Reliability"
+asks = "When the platform fails the people using it, is it detected and fixed fast enough that they keep trusting it?"
+source = "the Actions API: the first red run of an incident, and the green one that ended it"
+denominator = "incidents, where consecutive red runs are one incident rather than several"
+baseline = "the first incident, 16 November 2026, 25 minutes from the first red run to the green one that ended it."
+state = "derivable"
+note = """
+Three incidents so far and all three are real, which is worth stating because an MTTR assembled
+from nothing is the easiest number on this list to invent. One was a gate firing on a new
+vulnerability, one was a change pushed with a failing test because a pipe swallowed the exit code,
+and one was a test reading build output that is not in the repository.
+
+Collapsing consecutive failures into one incident matters. Counting each red run separately makes
+a single problem somebody fixed on the third attempt look like three incidents with a flattering
+average, which is how this measure is usually gamed without anyone intending to.
+
+There is no uptime number and there will not be a fabricated one. The platform is a command line
+tool and a pipeline, not a service with users hitting it, so availability is the wrong shape of
+question until it runs as a service for somebody.
+"""
+
+[[measure]]
+id = "assurance"
+of_the_six = true
+name = "Assurance"
+asks = "Is every change evidenced against the controls, and is the evidence complete?"
+source = "the assurance bundle filed for each run: control states, blocking failures, and the exception register"
+denominator = "the controls in the catalog, currently 17"
+baseline = "12 controls on 16 November 2026, 10 held, 1 attested, 1 declared gap, with two findings carried under exception. The client side has no baseline and that is the finding: no control framework is published, so there is nothing to be benchmarked against yet."
+state = "live"
+note = """
+The one measure that was instrumented before anybody asked for a scorecard, because Module 4
+needed it. Pass rate is controls held over controls in the catalog, and evidence completeness is
+the count that is neither held nor explicitly accounted for, which is zero by design: every control
+is held, attested, excepted or a declared gap, and the catalog refuses to load one that is none of
+those.
+
+The number to watch is not the pass rate. It is how long something sits in `excepted` and how long
+a gap stays declared, because both are states somebody chose and both are supposed to be temporary.
+A pass rate of 15 of 17 that has not moved in two months is a worse signal than one that dropped
+last week.
+"""
