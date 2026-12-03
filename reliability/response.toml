@@ -1,0 +1,239 @@
+# The incident response, and the failure modes resilience was engineered for.
+#
+# Two things live here because they are two halves of the same practice. The stages are what
+# happens when something fails that nobody planned for. The failure modes are the ones somebody
+# did plan for, with the test that proves the plan holds.
+#
+# Every `proven_by` reference is resolved at load. `test:` must name a test that exists, `step:`
+# a workflow step that exists, `module:` something that imports. A runbook is wrong the day
+# something is renamed and nobody finds out until the incident, which is the one moment the cost
+# of a stale runbook is highest. So renaming a step breaks the build rather than the response.
+#
+# `blast = "client"` is the strongest rule in the file: a failure that stops somebody else's work
+# may not sit in this register untested. "Engineer resilience where failure hurts most" is a
+# sentence until something refuses to load, and this is where it refuses.
+
+version = "1"
+
+# ------------------------------------------------------------------------------- ownership
+
+[ownership]
+owner = "the platform team"
+on_call = ""
+not_staffed_because = """
+There is no on call rota because there is one person and a rota of one is not a rota, it is a
+single point of failure with a schedule attached. Writing names into a rotation that does not
+exist would make this document worse than blank, because the document would then be the thing
+somebody relies on at two in the morning.
+
+What is true instead: detection is automated and does not need a person awake, every stage below
+names the role that owns it rather than a name, and the first thing to staff is the triage stage,
+because that is the only one here that cannot run without a human.
+
+The sustainability question is answered before it arrives rather than after. An on call practice
+that burns people out is not reliable, so the bar for adding a rota is a second person and a
+paging threshold tied to the symptom objectives, not to every red build.
+"""
+
+# -------------------------------------------------------------------------------- stages
+
+[[stage]]
+id = "detection"
+name = "Something is wrong, and the platform says so before a person notices"
+within = "the run that broke it"
+owner = "automated, no person required"
+how = """
+Three signals, in the order they fire. The build fails on the change that caused it, which is the
+cheapest detection there is and catches most of it. Service level burn over the window is reported
+every run, so a slow degradation that no single run fails on still surfaces. And the incident
+register is reconciled against the run history, so a red window that nobody wrote down is found by
+the build rather than by whoever next goes looking.
+"""
+proven_by = [
+  "step:Run the suite, with the containment tests required",
+  "step:Measure the service levels",
+  "step:Every incident is accounted for",
+]
+next = "triage"
+
+[[stage]]
+id = "triage"
+name = "How bad, for whom, and does anything have to stop"
+within = "15 minutes of detection"
+owner = "the platform team"
+how = """
+Two questions and nothing else. Which objective's symptom is somebody experiencing, named from
+the service levels rather than described fresh, and is the default branch shippable. If the branch
+is red, everything stops for everybody who depends on it, which is the only severity this platform
+has that is worse than one person being inconvenienced.
+
+This is the stage with no automation behind it, and it is the one marked as needing a person.
+"""
+manual_because = """
+Deciding how much something matters is a judgment about who is affected, and the platform does not
+know who its users are. The signal is automated and the judgment is not, and pretending otherwise
+would produce a severity nobody believes.
+"""
+next = "mitigation"
+
+[[stage]]
+id = "mitigation"
+name = "Stop it hurting anybody, before working out why"
+within = "30 minutes of triage"
+owner = "the platform team"
+how = """
+Restore the branch first, by reverting the change that broke it, not by fixing forward. The fix
+takes as long as understanding it takes and the branch being red costs everybody for all of that
+time, which are two different clocks and only one of them is anybody else's.
+
+Where the failure is in a dependency rather than a change, the engineered behaviour below decides
+it rather than a person: the gates fail closed and the views degrade. Nothing here is a judgment
+call at the moment of the incident, because judgment at that moment is how a containment control
+gets switched off to unblock a build.
+"""
+proven_by = ["test:test_the_policy_being_unreachable_stops_everything"]
+next = "resolution"
+
+[[stage]]
+id = "resolution"
+name = "The finding becomes a change, or it did not happen"
+within = "the same week"
+owner = "the platform team"
+how = """
+A postmortem in `reliability/incidents.toml` naming what would have caught it, and a commit that
+makes it true. The register will not load an entry that has neither a `fixed_by` commit nor a
+written reason there is none, which is the mechanism that stops a postmortem being a document
+instead of a change.
+"""
+proven_by = [
+  "module:reliability.incidents",
+  "test:test_a_finding_that_never_became_a_change_does_not_load",
+]
+next = ""
+
+# ------------------------------------------------------- failure modes, and what holds them
+
+[[failure_mode]]
+id = "FM-01"
+what_fails = "The policy decision point cannot be reached when an action needs authorising"
+blast = "client"
+hurts = "Every gated action, for everybody. An agent's step is waiting on a decision that is not coming."
+designed = """
+Fail closed. No reachable policy is a refusal, never a pass, and the run stops with the reason
+named. The failure that matters is not the outage, it is the version of this where an unreachable
+authoriser quietly becomes an allow and nobody sees it until the audit.
+"""
+state = "tested"
+proven_by = ["test:test_the_policy_being_unreachable_stops_everything"]
+
+[[failure_mode]]
+id = "FM-02"
+what_fails = "The alerting sink for a gated action is broken"
+blast = "client"
+hurts = "A gated action that nobody was told about could proceed unseen."
+designed = """
+The broken sink does not unblock the action. Alerting failing is an observability failure and it
+must not become an authorisation one, which is the specific way this goes wrong: the notification
+is the control somebody is relying on, so losing it silently is losing the control silently.
+"""
+state = "tested"
+proven_by = ["test:test_a_broken_alert_sink_does_not_unblock_the_action"]
+
+[[failure_mode]]
+id = "FM-03"
+what_fails = "A step in an agent's run hangs and never returns"
+blast = "builder"
+hurts = "A Builder waits on a run that will never finish and learns nothing from it."
+designed = """
+A wall clock limit stops it and the run ends with a verdict rather than with the clock. Degrading
+to an answer beats waiting for a better one, because a Builder who has been told the run was
+stopped can act and a Builder watching a spinner cannot.
+"""
+state = "tested"
+proven_by = ["test:test_a_hung_step_is_stopped_by_the_clock"]
+
+[[failure_mode]]
+id = "FM-04"
+what_fails = "Docker is missing or its daemon is not running on a Builder's machine"
+blast = "builder"
+hurts = "The first command a newcomer runs fails, and the platform is judged on it."
+designed = """
+The two cases are told apart and each says which it is. This mode is in the register because it
+already happened: a cold run reported no reachable daemon when Docker was not installed at all,
+discarded the one line of output that said so, and the person stopped rather than filing anything.
+That is the shape of the failure that never becomes an incident.
+"""
+state = "tested"
+proven_by = [
+  "test:test_no_docker_at_all_is_a_different_message",
+  "test:test_an_installed_docker_with_no_daemon_says_which_of_the_two_is_wrong",
+]
+
+[[failure_mode]]
+id = "FM-05"
+what_fails = "A telemetry sink throws while a span is being recorded"
+blast = "view"
+hurts = "Nobody, if it is engineered. Everybody, if watching the platform can break the platform."
+designed = """
+The span is unaffected and the work continues. Observability is allowed to fail and is never
+allowed to take down the thing it is watching, which is the one rule that makes instrumentation
+safe to add to a path people depend on.
+"""
+state = "tested"
+proven_by = ["test:test_a_sink_that_throws_does_not_break_the_span"]
+
+[[failure_mode]]
+id = "FM-06"
+what_fails = "The telemetry file is truncated, because a process died mid write"
+blast = "view"
+hurts = "The window's measurements, if a bad line loses the whole file."
+designed = """
+The unreadable line is skipped and the rest of the file is read. A lossy stream read strictly is a
+stream that disappears entirely the first time anything is interrupted.
+"""
+state = "tested"
+proven_by = ["test:test_a_truncated_line_does_not_lose_the_file"]
+
+[[failure_mode]]
+id = "FM-07"
+what_fails = "A service level indicator has almost no observations"
+blast = "view"
+hurts = "Whoever reads a percentage of three as a result, which is how a platform gets reported as healthy."
+designed = """
+It reports `not comparable` and says how many it saw, rather than a share over a population that
+is not there. Degrading to "we cannot say" rather than to a flattering number, which is the
+direction every honest default in this repository points.
+"""
+state = "tested"
+proven_by = ["test:test_an_sli_with_too_little_data_says_so_rather_than_reporting"]
+
+[[failure_mode]]
+id = "FM-08"
+what_fails = "The evidence store is unreachable when a bundle is landed"
+blast = "view"
+hurts = "The record of this change, until somebody notices the bundle never arrived."
+designed = """
+The local sink takes it and says, in the artifact itself, that it is not the record of account. A
+fallback that looks like the real thing is worse than no fallback, because the gap is then only
+visible to whoever goes looking for it.
+"""
+state = "tested"
+proven_by = ["test:test_the_local_sink_says_it_is_not_the_record_of_account"]
+
+[[failure_mode]]
+id = "FM-09"
+what_fails = "Two agents run at once and interfere with each other"
+blast = "builder"
+hurts = "Unknown, which is the problem with it."
+designed = """
+Each agent runs in its own container with its own wall clock limit and nothing shared between
+them, so the design says they cannot. The design has never been exercised.
+"""
+state = "designed_not_tested"
+not_tested_because = """
+Nothing has ever run two at once. A test that starts two containers on one machine would prove
+that two containers start, which is not the question, and the question only has an answer once
+there is concurrent work to put through it. This is the same gap the scalability attribute
+declares in the service levels rather than scoring, and it is written here as untested rather
+than left out, because a failure mode missing from a register reads as a mode that does not exist.
+"""

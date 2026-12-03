@@ -224,10 +224,26 @@ jobs:
       # the build on a breach yet: there are four objectives and nobody has agreed any of them,
       # and a build that goes red on a number one person invented is a gate wearing an SLO's
       # name. --alert-on-burn is what turns it into one, the day somebody agrees them.
+      # One objective is about the default branch, which the platform cannot see about itself.
+      # The history is collected here, before anything reads it, so that every document this
+      # build produces is measured from the same run history. It used to be collected at the
+      # end, which meant the service levels reported SLO-05 as unobserved in the same build
+      # where the error budgets reported it as spent. Two documents from one run disagreeing is
+      # worse than either number, because it is the kind of thing somebody finds in a review.
+      - name: Read what the forge saw
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --limit 200 --workflow containment.yml \
+            --json name,conclusion,headSha,createdAt,updatedAt > gh-runs.json
+          python -m scorecard.collect runs --from gh-runs.json --out scorecard/runs.json
+
       - name: Measure the service levels
         if: always()
         run: |
           python -m observability.slo --telemetry telemetry/spans.jsonl \
+            --runs scorecard/runs.json \
             --out telemetry/service-levels.md \
             --json telemetry/service-levels.json
           cat telemetry/service-levels.md >> "$GITHUB_STEP_SUMMARY"
@@ -236,6 +252,17 @@ jobs:
       # the day it is written and silently wrong afterwards. It is generated from the argument
       # and the control catalog, and this step fails if the committed document is not what those
       # two render. That is the only reason the document in docs/ can be read as current.
+      # A runbook is accurate the day it is written and goes stale silently, and the moment
+      # that is discovered is the moment it costs most, because somebody is reading it during an
+      # incident. Every mechanism the response names is resolved here: a renamed test or workflow
+      # step fails the build rather than the response. It also refuses to load if a failure that
+      # stops somebody else's work is sitting in the register untested.
+      - name: The incident response still describes this repository
+        run: |
+          python -m reliability.response \
+            --out reliability/response.md \
+            --json reliability/response.json
+
       - name: The assurance case still says what the platform does
         run: python -m assurance.case --check
 
@@ -292,12 +319,7 @@ jobs:
       # produced. Leverage has no source and says so, in its place among the six.
       - name: The platform as a product
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh run list --limit 200 --workflow containment.yml \
-            --json name,conclusion,headSha,createdAt,updatedAt > gh-runs.json
-          python -m scorecard.collect runs --from gh-runs.json --out scorecard/runs.json
           for bundle in bundles/*.json; do
             [ -e "$bundle" ] || continue
             python -m scorecard.report --runs scorecard/runs.json \
@@ -345,6 +367,8 @@ jobs:
             evidence/
             scorecard/scorecard.md
             scorecard/scorecard.json
+            reliability/response.md
+            reliability/response.json
             reliability/incidents.md
             reliability/incidents.json
             reliability/budgets.md

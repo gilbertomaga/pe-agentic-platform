@@ -12,6 +12,7 @@ a single `if: github.actor` somewhere would make that claim false while the test
 """
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 import pytest
@@ -259,3 +260,25 @@ def test_no_test_reads_from_a_directory_the_repository_ignores():
             if f'REPO / "{directory}"' in text:
                 offenders.append(f"{test.name} reads from {directory}/, which is build output")
     assert offenders == [], offenders
+
+
+def test_no_two_tests_in_a_file_share_a_name():
+    """Structural, and it exists because one shadowed another and nobody was told.
+
+    Python rebinds a name, so a second `def test_x` in the same module silently replaces the
+    first. Pytest collects one test, reports one pass, and the check that was lost leaves no
+    trace anywhere: the count goes down by one in a suite of several hundred and the coverage
+    moves by two lines.
+
+    It happened here while writing the reliability tests, where three modules each wanted a test
+    called `test_the_document_prints_when_nothing_is_asked_for`. The names were the obvious ones
+    and the collision was invisible. A silently deleted test is worse than a missing one, because
+    the suite still reports that the thing is covered.
+    """
+    collisions = []
+    for test in sorted((REPO / "tests").glob("test_*.py")):
+        names = [node.name for node in ast.walk(ast.parse(test.read_text(encoding="utf-8")))
+                 if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")]
+        collisions += [f"{test.name} defines {name} more than once"
+                       for name in sorted({n for n in names if names.count(n) > 1})]
+    assert collisions == [], collisions

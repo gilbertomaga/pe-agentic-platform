@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from observability import slo, telemetry
-from reliability import budget, incidents
+from reliability import budget, incidents, response
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -237,7 +237,7 @@ def test_an_accounted_history_passes(tmp_path, register):
     assert json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["unaccounted"] == []
 
 
-def test_the_document_prints_when_nothing_is_asked_for(tmp_path, capsys):
+def test_the_incident_document_prints_when_nothing_is_asked_for(tmp_path, capsys):
     history = tmp_path / "runs.json"
     history.write_text("[]", encoding="utf-8")
     assert incidents.main(["--runs", str(history)]) == 0
@@ -377,7 +377,7 @@ def test_the_command_writes_both_the_document_and_the_numbers(tmp_path):
     assert numbers["budgets"]["SLO-01"]["remaining"] is None
 
 
-def test_the_document_prints_when_no_file_is_asked_for(tmp_path, capsys):
+def test_the_budget_document_prints_when_no_file_is_asked_for(tmp_path, capsys):
     spans = tmp_path / "spans.jsonl"
     spans.write_text("", encoding="utf-8")
     assert budget.main(["--telemetry", str(spans)]) == 0
@@ -396,3 +396,283 @@ def test_the_budgets_read_the_same_objectives_the_service_levels_do(levels, tmp_
 def test_asking_the_register_for_an_incident_it_does_not_have_is_an_error(register):
     with pytest.raises(KeyError):
         register["INC-99"]
+
+# ------------------------------------------------- the response, checked against the repository
+
+RESPONSE = """
+version = "1"
+
+[ownership]
+owner = "the platform team"
+on_call = ""
+not_staffed_because = "There is one person and a rota of one is not a rota."
+
+[[stage]]
+id = "detection"
+name = "Something is wrong"
+within = "the run that broke it"
+owner = "automated"
+how = "The build fails."
+proven_by = ["module:reliability.incidents"]
+next = "triage"
+
+[[stage]]
+id = "triage"
+name = "How bad, for whom"
+within = "15 minutes"
+owner = "the platform team"
+how = "Two questions."
+manual_because = "The platform does not know who its users are."
+next = ""
+
+[[failure_mode]]
+id = "FM-01"
+what_fails = "A telemetry sink throws"
+blast = "view"
+hurts = "Nobody, if it is engineered."
+designed = "The span is unaffected."
+state = "tested"
+proven_by = ["test:test_a_sink_that_throws_does_not_break_the_span"]
+"""
+
+
+@pytest.fixture
+def plan():
+    return response.load()
+
+
+def spec(tmp_path, text, name="response.toml"):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_the_shipped_response_loads(plan):
+    assert len(plan.stages) == 4
+    assert [s.id for s in plan.stages] == ["detection", "triage", "mitigation", "resolution"]
+    assert plan.modes
+
+
+def test_every_failure_that_stops_the_client_is_tested(plan):
+    """The rule the file exists to enforce, checked on the real one as well as on a fixture."""
+    assert plan.by_blast("client")
+    assert all(m.tested for m in plan.by_blast("client"))
+
+
+def test_a_failure_that_stops_the_client_may_not_be_untested(tmp_path):
+    text = RESPONSE.replace('blast = "view"', 'blast = "client"').replace(
+        'state = "tested"\nproven_by = ["test:test_a_sink_that_throws_does_not_break_the_span"]',
+        'state = "accepted"\nnot_tested_because = "We will get to it."')
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "hurts most" in str(refused.value)
+
+
+def test_a_failure_that_only_costs_a_builder_can_be_untested(tmp_path):
+    text = RESPONSE.replace('blast = "view"', 'blast = "builder"').replace(
+        'state = "tested"\nproven_by = ["test:test_a_sink_that_throws_does_not_break_the_span"]',
+        'state = "designed_not_tested"\nnot_tested_because = "Nothing has run two at once."')
+    assert response.load(spec(tmp_path, text)).modes[0].tested is False
+
+
+def test_a_test_that_does_not_exist_is_a_load_failure(tmp_path):
+    """A runbook goes stale silently, and it is read at the worst possible moment."""
+    text = RESPONSE.replace("test_a_sink_that_throws_does_not_break_the_span", "test_renamed")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "no test named test_renamed" in str(refused.value)
+
+
+def test_a_workflow_step_that_does_not_exist_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace('proven_by = ["module:reliability.incidents"]',
+                            'proven_by = ["step:A step nobody added"]')
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "no workflow step" in str(refused.value)
+
+
+def test_a_module_that_does_not_exist_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace("module:reliability.incidents", "module:reliability.nothing")
+    with pytest.raises(response.ResponseError):
+        response.load(spec(tmp_path, text))
+
+
+def test_the_steps_this_response_names_are_the_ones_the_workflow_has(plan):
+    named = {r.split(":", 1)[1] for s in plan.stages for r in s.proven_by
+             if r.startswith("step:")}
+    assert named
+    assert named <= response._steps(response.REPO)
+
+
+@pytest.mark.parametrize("reference,why", [
+    ("test_with_no_kind", "has no kind"),
+    ("note:something", "not a kind of reference"),
+])
+def test_a_reference_has_to_say_what_kind_it_is(reference, why):
+    assert why in response.unresolved(reference)
+
+
+def test_a_mode_claiming_to_be_tested_has_to_name_a_test(tmp_path):
+    text = RESPONSE.replace(
+        'proven_by = ["test:test_a_sink_that_throws_does_not_break_the_span"]', "")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "names no test" in str(refused.value)
+
+
+def test_a_mode_that_is_not_tested_has_to_say_why(tmp_path):
+    text = RESPONSE.replace('state = "tested"', 'state = "accepted"')
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "does not say why not" in str(refused.value)
+
+
+def test_a_stage_with_nothing_behind_it_and_no_reason_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace('manual_because = "The platform does not know who its users are."', "")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "somebody remembered" in str(refused.value)
+
+
+def test_a_stage_handing_over_to_nothing_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace('next = "triage"', 'next = "escalation"')
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "escalation" in str(refused.value)
+
+
+def test_no_rota_and_no_reason_for_it_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace(
+        'not_staffed_because = "There is one person and a rota of one is not a rota."', "")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "two in the morning" in str(refused.value)
+
+
+def test_a_staffed_rota_needs_no_excuse(tmp_path):
+    text = RESPONSE.replace('on_call = ""', 'on_call = "the platform team, business hours"')
+    assert response.load(spec(tmp_path, text)).ownership.staffed is True
+
+
+def test_a_response_nobody_owns_is_a_load_failure(tmp_path):
+    with pytest.raises(response.ResponseError):
+        response.load(spec(tmp_path, RESPONSE.replace('owner = "the platform team"', "", 1)))
+
+
+@pytest.mark.parametrize("field,value", [("blast", "mild"), ("state", "fine")])
+def test_a_value_outside_the_vocabulary_is_a_load_failure(tmp_path, field, value):
+    text = RESPONSE.replace(f'{field} = "view"' if field == "blast" else 'state = "tested"',
+                            f'{field} = "{value}"')
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert field in str(refused.value)
+
+
+def test_duplicate_stage_ids_are_a_load_failure(tmp_path):
+    text = RESPONSE.replace('id = "triage"', 'id = "detection"').replace(
+        'next = "triage"', 'next = "detection"')
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "duplicate stage" in str(refused.value)
+
+
+def test_a_response_with_no_stages_is_a_load_failure(tmp_path):
+    with pytest.raises(response.ResponseError):
+        response.load(spec(tmp_path, RESPONSE.split("[[stage]]")[0]))
+
+
+def test_a_response_with_no_failure_modes_is_a_load_failure(tmp_path):
+    with pytest.raises(response.ResponseError):
+        response.load(spec(tmp_path, RESPONSE.split("[[failure_mode]]")[0]))
+
+
+def test_a_response_with_no_version_is_a_load_failure(tmp_path):
+    with pytest.raises(response.ResponseError):
+        response.load(spec(tmp_path, RESPONSE.replace('version = "1"', "", 1)))
+
+
+def test_a_missing_response_is_a_failure(tmp_path):
+    with pytest.raises(response.ResponseError):
+        response.load(tmp_path / "nothing.toml")
+
+
+def test_a_response_that_does_not_parse_is_a_failure(tmp_path):
+    with pytest.raises(response.ResponseError):
+        response.load(spec(tmp_path, "version = \n"))
+
+
+def test_the_document_groups_the_modes_by_who_they_cost(plan):
+    document = response.render(plan)
+    for blast in response.BLAST:
+        assert f"### {blast}" in document
+
+
+def test_the_document_says_which_stage_needs_a_person(plan):
+    assert "Needs a person." in response.render(plan)
+
+
+def test_the_document_says_there_is_no_rota_and_why(plan):
+    assert "rota of one is not a rota" in response.render(plan)
+
+
+def test_the_document_marks_an_untested_mode_rather_than_leaving_it_out(plan):
+    untested = [m for m in plan.modes if not m.tested]
+    document = response.render(plan)
+    for mode in untested:
+        assert f"`{mode.id}`" in document
+    assert "**Not tested.**" in document
+
+
+def test_a_broken_response_fails_the_command(tmp_path, capsys):
+    broken = spec(tmp_path, RESPONSE.replace(
+        "test_a_sink_that_throws_does_not_break_the_span", "test_renamed"))
+    assert response.main(["--response", str(broken)]) == 1
+    assert "does not hold" in capsys.readouterr().err
+
+
+def test_the_command_writes_the_document_and_the_states(tmp_path):
+    assert response.main(["--out", str(tmp_path / "r.md"),
+                          "--json", str(tmp_path / "r.json")]) == 0
+    numbers = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert numbers["on_call"] == ""
+    assert numbers["modes"]["FM-01"]["blast"] == "client"
+
+
+def test_the_response_document_prints_when_nothing_is_asked_for(capsys):
+    assert response.main([]) == 0
+    assert "# Incident response" in capsys.readouterr().out
+
+
+def test_a_module_whose_package_is_not_there_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace("module:reliability.incidents", "module:nosuchpackage.anything")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "nosuchpackage" in str(refused.value)
+
+
+def test_a_stage_missing_a_required_field_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace('within = "the run that broke it"', "")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "within" in str(refused.value)
+
+
+def test_a_failure_mode_missing_a_required_field_is_a_load_failure(tmp_path):
+    text = RESPONSE.replace('hurts = "Nobody, if it is engineered."', "")
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "hurts" in str(refused.value)
+
+
+def test_duplicate_failure_mode_ids_are_a_load_failure(tmp_path):
+    text = RESPONSE + RESPONSE.split("[[failure_mode]]")[1].join(["[[failure_mode]]", ""])
+    with pytest.raises(response.ResponseError) as refused:
+        response.load(spec(tmp_path, text))
+    assert "duplicate failure mode" in str(refused.value)
+
+
+def test_a_group_with_no_failure_modes_is_left_out_rather_than_shown_empty(tmp_path):
+    """Only `view` modes in this one. An empty heading reads as a group somebody forgot."""
+    document = response.render(response.load(spec(tmp_path, RESPONSE)))
+    assert "### view" in document
+    assert "### client" not in document

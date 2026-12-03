@@ -1095,11 +1095,50 @@ evidence attached, which is what lets somebody overrule it on the record instead
 is a test that the command returns zero when a budget is spent, so the day somebody turns it into
 a gate, they have to delete a test that says why not.
 
+**The runbook is resolved against the repository, and a renamed step fails the build.** A
+runbook is accurate on the day it is written, and its failure mode is not being wrong but going
+wrong silently. The moment that is discovered is the single moment its cost is highest, because
+somebody is reading it during an incident. So every mechanism `reliability/response.toml` names
+is checked at load: `test:` has to name a test that exists, `step:` a workflow step that exists,
+`module:` something that imports. Renaming a step now breaks the build rather than the response.
+
+**Resilience is engineered by blast radius, and the client rule is a load failure.** Each failure
+mode says who it costs: the client's work, one Builder's afternoon, or only the view of the
+platform. Three values, deliberately coarse, because a nine point severity scale is one nobody
+agrees on twice and the only question that changes what gets engineered is which of those three
+it is. A mode with `blast = "client"` that is not tested refuses to load. "Engineer resilience
+where failure hurts most" is a sentence on a slide until something stops a build, and that is
+where it stops one. Nine modes: eight tested, one, two agents running at once, written in as
+designed and never exercised, because nothing has ever run two and a test that starts two
+containers would prove that two containers start.
+
+**Triage is the one stage with no automation, and says so.** Deciding how much something matters
+is a judgment about who is affected, and the platform does not know who its users are. A severity
+the platform invented is a severity nobody believes. That also makes visible which stage cannot
+run while everybody is asleep, which is the one to staff first. There is no on call rota and the
+file says why in those words: one person is not a rotation, and writing a rotation of one down
+would make the document worse than blank, because somebody would then rely on it at two in the
+morning. The bar for adding one is a second person and a paging threshold tied to the symptom
+objectives rather than to every red build.
+
 **What I got wrong.** The budget module read the objectives' targets through the service levels'
 private parser, which is one import away from a second place where "90%" is turned into a number,
 and the two drift the day either sentence changes. It is now a public `slo.target(objective)`, one
 parse, one source. Smaller, but it is the same mistake as emitting counters beside spans and I had
 just written the paragraph about that.
+
+Two more, both found by running the thing rather than by reading it. The run history was collected
+at the end of the build, so the first green run reported SLO-05 as unobserved in the service
+levels and as spent in the error budgets, in the same build, from the same workflow. Two documents
+from one run disagreeing is worse than either number being wrong, because it is what somebody
+finds in a review. The history is now read once, before anything measures from it.
+
+And three modules each wanted a test called `test_the_document_prints_when_nothing_is_asked_for`.
+Python rebinds a name, so the second silently replaced the first, pytest collected one test and
+reported one pass, and the only trace was two lines of coverage moving in a suite of nearly four
+hundred. A silently deleted test is worse than a missing one, because the suite still reports the
+thing as covered. There is now a structural test that fails the build when two tests in a file
+share a name, and it was mutation checked by adding one back.
 
 **What this does not do.** The incidents are the platform's own, in a repository with one author,
 and nothing here has ever been an incident for somebody else. The register's mechanism holds at
