@@ -770,6 +770,14 @@ tomorrow does not reach the sandbox until somebody runs that workflow and pins t
 is not automatic patching. It is the ability to patch, which the platform did not have at all
 until today, with a human step in front of it that I would rather keep.
 
+**The register is empty, and how it got there is the point.** The two findings D14 carried were
+not renewed and did not expire. They went because the cause went: the packages are updated in a
+build this platform owns, and the image reports zero fixable findings against fifty three with no
+fix available, which are Debian's to publish and not ours to carry. An exception that ends because
+somebody fixed the thing is the only ending that distinguishes a register from a suppression list,
+and it is the one ending you cannot design in. You can only leave the door open for it and then
+walk through.
+
 **What this does not fix.** The base image is still somebody else's and still unsigned by any
 identity worth naming; it is an ingredient now rather than the thing that executes, which is a
 smaller problem and not none. The signing identity is a workflow on a branch, so it is worth
