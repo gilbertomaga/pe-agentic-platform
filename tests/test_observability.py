@@ -349,7 +349,7 @@ def test_the_window_is_the_most_recent_runs(levels):
 
 def test_the_document_says_how_many_were_agreed(levels):
     rendered = slo.render(levels, slo.measure(levels, []))
-    assert "0 of 4 objectives have been agreed" in rendered
+    assert "0 of 5 objectives have been agreed" in rendered
     for objective in levels.objectives:
         assert objective.symptom in rendered
 
@@ -411,3 +411,31 @@ def test_the_document_prints_when_nothing_is_asked_for(tmp_path, capsys):
     path.write_text("", encoding="utf-8")
     assert slo.main(["--telemetry", str(path)]) == 0
     assert "Service levels" in capsys.readouterr().out
+
+
+def test_the_branch_health_objective_is_measured_from_the_forge(levels):
+    """The one objective the platform cannot see about itself. Passed in, not asserted."""
+    runs = [{"conclusion": "success"}] * 45 + [{"conclusion": "failure"}] * 5
+    assert slo.measure(levels, [], runs)["SLO-05"].met is True
+
+    worse = [{"conclusion": "success"}] * 40 + [{"conclusion": "failure"}] * 10
+    assert slo.measure(levels, [], worse)["SLO-05"].met is False
+
+
+def test_the_branch_objective_reads_unobserved_when_nobody_passes_the_history(levels):
+    """Not met. A measure with no input must never default to the flattering answer."""
+    status = slo.measure(levels, [], None)["SLO-05"]
+    assert status.comparable is False
+    assert status.met is None
+
+
+def test_the_provisioning_window_does_not_shadow_the_run_history(levels):
+    """Regression. A local named `runs` shadowed the parameter, so the branch objective read
+    the provisioning spans and reported nothing. It failed towards not comparable, which is the
+    direction this module fails in, and that is the only reason it was not a wrong number."""
+    spans = _spans("provision", 12, ms=100, verdict="provisioned")
+    history = [{"conclusion": "success"}] * 20
+
+    status = slo.measure(levels, spans, history)
+    assert status["SLO-01"].observations == 12
+    assert status["SLO-05"].observations == 20

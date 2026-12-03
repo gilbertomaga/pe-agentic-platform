@@ -30,3 +30,7 @@ scorecard/scorecard.json
 gh-runs.json
 gh-runs.tmp.json
 telemetry/
+reliability/incidents.md
+reliability/incidents.json
+reliability/budgets.md
+reliability/budgets.json

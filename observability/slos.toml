@@ -92,6 +92,27 @@ It is still marked as not negotiated, because the number being obviously right i
 somebody having agreed to be held to it.
 """
 
+[[objective]]
+id = "SLO-05"
+attribute = "availability"
+name = "A change reaching the default branch leaves it shippable"
+sli = "the share of blocking workflow runs on the default branch that ended green"
+objective = "90% of changes leave the branch green"
+window = "the last 50 runs"
+symptom = "Nothing ships, for anybody, until somebody notices the branch is red and fixes it. On a platform other people depend on, their work stops too."
+not_negotiated_because = """
+The number is anchored rather than invented: 90 percent is a 10 percent change failure rate,
+which is the top of DORA's elite band, and it is the one objective in this file with an outside
+reference behind it. That makes it defensible and still not agreed. Whoever owns delivery is who
+would have to agree it, and on a client engagement that is the Outcome Lead, because the thing
+being traded away when this is loosened is everybody else's ability to ship.
+
+It is the only objective here measured from the forge instead of from the platform's own spans,
+and it is the only one with enough history to say anything. That is also its limit: it measures
+the platform shipping to itself, which stands in for what a Builder experiences only because the
+platform has no other users yet.
+"""
+
 # -------------------------------------------------------------- declared, with no objective
 
 [[attribute_without_objective]]

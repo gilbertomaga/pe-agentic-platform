@@ -307,6 +307,34 @@ jobs:
             break
           done
 
+      # Incidents are not declared, they are discovered. A red window on the default branch is
+      # an incident whether or not anybody filed one, so this reconciles the register against
+      # what the forge saw and fails when a window has no entry. That failure is the feature: a
+      # register of the incidents somebody remembered to write down is a register of the
+      # comfortable ones, and it goes stale in exactly the direction that flatters.
+      - name: Every incident is accounted for
+        if: always()
+        run: |
+          python -m reliability.incidents --runs scorecard/runs.json \
+            --out reliability/incidents.md \
+            --json reliability/incidents.json
+          cat reliability/incidents.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Error budgets govern the pace of change, and this step deliberately cannot stop a build.
+      # A budget that fails the pipeline is a gate wearing a budget's name, and the first person
+      # who disagrees with it routes around it and takes the conversation with it. What this
+      # publishes is a recommendation with its evidence attached, which is what lets somebody
+      # overrule it on the record instead of quietly.
+      - name: What the error budgets say about the pace of change
+        if: always()
+        continue-on-error: true
+        run: |
+          python -m reliability.budget --telemetry telemetry/spans.jsonl \
+            --runs scorecard/runs.json \
+            --out reliability/budgets.md \
+            --json reliability/budgets.json
+          cat reliability/budgets.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep the bundle and its evidence with the build that produced them
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -317,6 +345,10 @@ jobs:
             evidence/
             scorecard/scorecard.md
             scorecard/scorecard.json
+            reliability/incidents.md
+            reliability/incidents.json
+            reliability/budgets.md
+            reliability/budgets.json
             telemetry/
             scans/trivy.json
             scans/bandit.json

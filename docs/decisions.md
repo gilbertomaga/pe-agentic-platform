@@ -1035,3 +1035,75 @@ module's agent root for one decision and a bound default for the next. They are 
 normal use, so there was no bug, and they disagree the moment anything redirects one of them.
 Passing the root explicitly fixed it, and the tests that found it took the untested part of that
 command from thirty uncovered lines to eleven.
+
+## D22 · Incidents are discovered, not declared, and a budget nobody can measure is not a full budget
+
+**2026-12-03 · reliability**
+
+Module 5, component 2. An incident register, blameless postmortems, and error budgets that govern
+the pace of change.
+
+**The register is reconciled against the forge, and an unaccounted window fails the build.** A red
+window on the default branch is an incident whether or not anybody wrote one down, so the list
+comes from the run history and `reliability/incidents.toml` has to account for every window in it.
+This is the decision the rest of the module hangs on. A register of the incidents somebody
+remembered to file is a register of the comfortable ones, and what gets left out is not random:
+it is the embarrassing ones and the ones nobody noticed, which are the two kinds worth reading.
+The cost is real and I accepted it. The build goes red when the register falls behind, which means
+a postmortem is now a thing that blocks shipping rather than a thing to get to.
+
+**A postmortem may not name a person, enforced at load.** `who`, `blamed`, `responsible` and
+`at_fault` are load failures, and `what_would_have_caught_it` is required. Blameless as a stated
+value is a poster. The reason it is a load failure rather than a convention is that the register
+only works if it is honest, a register that names people is one people stop filing honestly, and
+once it is unreliable the only remaining source is the forge, which knows something went red and
+nothing about why. The required field is the positive half: who did it is never an output, and
+what would have stopped it reaching anybody is the only answer that changes the next one.
+
+**Consecutive red runs are one incident, and it cost something.** Counting each red run separately
+turns one problem fixed on the third attempt into three incidents with a flattering mean. The same
+rule the scorecard uses, for the same reason. Where it showed was INC-02: one window held two
+unrelated causes, a base image finding and a `pytest | tail -2 && git commit` that took its exit
+status from `tail`, and the entry has to carry both. A rule that is right on the number and lossy
+on the detail, which is worth writing down rather than discovering later.
+
+**The three incidents are real and two of them are mine from this week.** INC-01 is the image gate
+blocking on a Debian package nobody could patch, twenty five minutes. INC-02 is the same cause
+unfixed and only carried, plus a masked exit code, twenty three minutes. INC-03 is four tests
+reading build output that exists on my machine and not on a clean checkout, seven minutes. MTTR is
+18.4 minutes and falling, which is a number with three data points behind it and is written here
+with that said rather than quoted.
+
+**Error budgets, and the one that matters: an unmeasured budget must not read as healthy.** Three
+of the five objectives have too little history to report. The tempting default is to treat an
+unmeasured budget as full, because that is the answer that lets work continue, and it is wrong in
+the flattering direction every time. An unmeasured budget reads `unknown`, the pace it recommends
+is `unknown`, and an unknown budget blocks the overall recommendation rather than being rounded
+into a reason to ship. "We do not know how reliable this is" and "this is reliable" are different
+sentences and only one of them argues for going faster.
+
+**How far past a budget is, is not rounded off.** Overspent four times over is a different
+situation from overspent by a tenth, and a floor at zero, or at minus one, hides which of the two
+it is in the direction that looks better. SLO-05 currently reads 81 percent against 90, which is
+the budget spent and 88 percent past it, and the document says so in those words.
+
+**The budget cannot fail a build, on purpose.** Every other gate in this repository blocks, and
+this one does not, which is the inconsistency to defend rather than hide. A budget that stops the
+pipeline is a gate wearing a budget's name, and the first person who disagrees with it routes
+around it and takes the conversation with it. What the step publishes is a recommendation with its
+evidence attached, which is what lets somebody overrule it on the record instead of quietly. There
+is a test that the command returns zero when a budget is spent, so the day somebody turns it into
+a gate, they have to delete a test that says why not.
+
+**What I got wrong.** The budget module read the objectives' targets through the service levels'
+private parser, which is one import away from a second place where "90%" is turned into a number,
+and the two drift the day either sentence changes. It is now a public `slo.target(objective)`, one
+parse, one source. Smaller, but it is the same mistake as emitting counters beside spans and I had
+just written the paragraph about that.
+
+**What this does not do.** The incidents are the platform's own, in a repository with one author,
+and nothing here has ever been an incident for somebody else. The register's mechanism holds at
+any size; the three entries in it describe a platform with no users. And the budget recommending
+`stabilise` agreed with what was actually being built the day it first said so, which proves
+nothing. The honest test of an error budget is the first time the recommendation and the plan
+disagree.

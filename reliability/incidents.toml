@@ -1,0 +1,117 @@
+# The incident record: every time the platform stopped working for whoever depends on it.
+#
+# The incidents are not declared here. They are discovered from the forge, and this file has to
+# account for every one of them. A red run on the default branch is an incident whether or not
+# anybody wrote it down, and the whole value of a register is that it cannot quietly miss one.
+# `python -m reliability.incidents --runs <history>` fails if a window of red runs has no entry
+# here and no reason for not having one.
+#
+# Each entry names:
+#   opened / restored_by     from the forge, not from memory
+#   what_happened            what the people depending on the platform experienced
+#   why                      the condition that made it possible, in the system
+#   what_would_have_caught_it  the control that was missing. This field is the blameless part,
+#                            and it is required. "Who did it" is never an output. The question a
+#                            postmortem answers is what would have stopped it reaching anybody,
+#                            because that is the only answer that changes the next one.
+#   fixed_by                 the commit that landed the fix, or `no_fix_because`
+#
+# A `who`, `blamed` or `responsible` key is a load failure. Not because blame is impolite: a
+# register that names people is a register people stop filing honestly, and then the incidents
+# stop being discoverable from anywhere except the forge.
+
+version = "1"
+
+[[incident]]
+id = "INC-01"
+opened = "2026-11-16T14:11:37Z"
+restored_by = "d26a14b"
+severity = "blocking"
+what_happened = """
+Nothing could ship for twenty five minutes. The image scan found two fixable HIGH findings in the
+base image's Debian packages, the assurance bundle refused to assemble with a blocking control
+not held, and the build stopped. That is the gate working: the platform was pinned to an image
+with a known, patched vulnerability in it and it said so.
+"""
+why = """
+The platform consumed a base image it did not build. When Debian published a fix, there was no
+image anywhere that had it, so no amount of re-pinning reached a clean one, and the only lever was
+to accept the finding or stop.
+"""
+what_would_have_caught_it = """
+Nothing, and that is the finding. There was no control that could have prevented this, because
+the exposure arrived from outside on somebody else's release schedule. What was missing was not a
+check but a position: the platform had no way to carry a known finding deliberately, so the choice
+was between blocking forever and switching the gate off.
+"""
+fixed_by = "d26a14b"
+fix = """
+An exception register: per finding, expiring, reading `excepted` and never `held` in every bundle
+filed, so how long something is carried is in the record. The entry was dated to force the real
+fix rather than to postpone it. See D14.
+"""
+
+[[incident]]
+id = "INC-02"
+opened = "2026-12-03T12:04:33Z"
+restored_by = "d4a382b"
+severity = "blocking"
+what_happened = """
+Nothing could ship for twenty three minutes, across three red runs. The image gate fired again, on
+libzstd1 this time, a different package with a new CVE that the exception from INC-01 did not
+name, so it blocked exactly as intended. In the middle of fixing it a second change went in with a
+failing test, which went unnoticed locally and turned the same window red for a second reason.
+"""
+why = """
+Two conditions in one window, which is worth saying because the rule that collapses consecutive
+red runs into one incident is also the rule that merges two different causes.
+
+The first is the same as INC-01 and was never fixed, only carried: the platform consumed an image
+it did not build. The second is narrower: a commit command of the shape `pytest | tail -2 && git
+commit` takes its exit status from `tail`, so a failing suite committed and pushed cleanly.
+"""
+what_would_have_caught_it = """
+For the image: building the image rather than consuming one, which is what the exception's expiry
+date existed to force and which this incident proved could not wait for it.
+
+For the masked exit code: capturing the status before the pipe. A pipeline's exit status is its
+last command's, which is well known and is exactly the kind of thing that is known and still done,
+so the answer is not to remember it but to not write the shape.
+"""
+fixed_by = "d4a382b"
+fix = """
+The platform builds its own sandbox image, updates the packages in it, signs it and verifies the
+signature against an anchored identity. Fixable findings went to zero, the exception register
+emptied because the cause was fixed rather than because the date arrived, and the oldest declared
+gap in the repository closed with it. See D17.
+"""
+
+[[incident]]
+id = "INC-03"
+opened = "2026-12-03T14:19:59Z"
+restored_by = "023e1f2"
+severity = "blocking"
+what_happened = """
+Nothing could ship for seven minutes. Four tests failed at once on the first push of the assurance
+case, and three steps went red in sequence: the suite, then the quality gate on an incomplete run,
+then the bundle.
+"""
+why = """
+Four of the new tests read whichever assurance bundle happened to be sitting in the output
+directory. That directory is build output, it is ignored by the repository, and it is full on the
+machine the tests were written on and empty on a clean checkout. The suite was green locally and
+red in the one place it most needs to hold.
+"""
+what_would_have_caught_it = """
+A structural test that fails the build when any test file reads from a directory the repository
+ignores. It did not exist, it does now, and it was mutation checked by putting the line back and
+confirming the build went red.
+
+Running the suite from a clean checkout would also have caught it, which is what CI is, which is
+why this was seven minutes rather than seven days.
+"""
+fixed_by = "023e1f2"
+fix = """
+The bundle is built in the test from a fixture. The structural test is in `tests/test_quality.py`
+and the reasoning is recorded in D19 under what went wrong.
+"""

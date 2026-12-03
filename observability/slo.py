@@ -164,6 +164,11 @@ class Status:
         return self.attained >= _target(self.objective.objective)
 
 
+def target(objective: Objective) -> float:
+    """The number an objective holds itself to, as a share. Read from its own sentence."""
+    return _target(objective.objective)
+
+
 def _target(text: str) -> float:
     """The number out of the objective's own sentence, so there is one place it is written."""
     for word in text.replace("%", " ").split():
@@ -198,7 +203,8 @@ def _status(objective, met: int, total: int, unit: str) -> Status:
     return Status(objective, met / total, total, f"{met} of {total} {unit}")
 
 
-def measure(levels: Levels, spans: list[telemetry.Span]) -> dict[str, Status]:
+def measure(levels: Levels, spans: list[telemetry.Span],
+            runs: list[dict] | None = None) -> dict[str, Status]:
     """Every objective, against the spans. One function per SLI, named by objective id."""
     def named(name: str) -> list[telemetry.Span]:
         return [s for s in spans if s.name == name]
@@ -209,10 +215,14 @@ def measure(levels: Levels, spans: list[telemetry.Span]) -> dict[str, Status]:
     status = {}
 
     one = levels["SLO-01"]
-    runs = latest(named("provision"), one)
+    # Named for what it holds rather than `runs`, which is the parameter two objectives below.
+    # It shadowed it, and SLO-05 then read the provisioning spans as the branch history and
+    # reported no observations. It failed towards `not comparable`, which is the direction this
+    # module is built to fail in, and that is the only reason it was not a wrong number.
+    provisionings = latest(named("provision"), one)
     budget = _seconds(one.objective) * 1000
-    status[one.id] = _status(one, sum(1 for s in runs if s.milliseconds <= budget), len(runs),
-                             "provisioning runs")
+    status[one.id] = _status(one, sum(1 for s in provisionings if s.milliseconds <= budget),
+                             len(provisionings), "provisioning runs")
 
     two = levels["SLO-02"]
     plans = latest(named("run"), two)
@@ -235,6 +245,15 @@ def measure(levels: Levels, spans: list[telemetry.Span]) -> dict[str, Status]:
     stopped = latest([s for s in named("step") if s.attributes.get("executed") is False], four)
     status[four.id] = _status(four, sum(1 for s in stopped if s.status_message.strip()),
                               len(stopped), "steps that stopped somebody")
+
+    # The one objective measured from the forge rather than from the platform's own spans. The
+    # platform cannot see its own delivery history and the forge can, so it is passed in, and
+    # when nobody passes it the objective reads as unobserved rather than as met.
+    five = levels["SLO-05"]
+    branch = (runs or [])[-_window(five):]
+    status[five.id] = _status(
+        five, sum(1 for r in branch if r.get("conclusion") == "success"), len(branch),
+        "changes to the default branch")
     return status
 
 
@@ -295,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Measure the service levels from the telemetry.")
     parser.add_argument("--telemetry", type=Path, required=True,
                         help="the span file the platform's commands wrote")
+    parser.add_argument("--runs", type=Path, default=None,
+                        help="the run history, for the one objective the forge knows and the "
+                             "platform does not")
     parser.add_argument("--slos", type=Path, default=DEFAULT_SLOS)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--json", dest="as_json", type=Path, default=None)
@@ -303,7 +325,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     levels = load(args.slos)
-    status = measure(levels, telemetry.read(args.telemetry))
+    runs = json.loads(args.runs.read_text(encoding='utf-8')) if args.runs else None
+    status = measure(levels, telemetry.read(args.telemetry), runs)
     document = render(levels, status)
 
     if args.out:
