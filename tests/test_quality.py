@@ -234,3 +234,28 @@ def test_the_repository_baseline_is_recorded_and_says_where_from():
     assert recorded.total > 0
     assert recorded.recorded_on, "the baseline does not say when it was recorded"
     assert recorded.recorded_from, "the baseline does not say what run it came from"
+
+
+def test_no_test_reads_from_a_directory_the_repository_ignores():
+    """Structural, and it exists because a push went red for a reason that passed locally.
+
+    Four tests read whichever assurance bundle happened to be sitting in `bundles/`. That
+    directory is build output, it is ignored, and it is full on the machine the tests were
+    written on, so the suite was green locally and failed in CI on the first push with four
+    StopIterations at once.
+
+    A test that reads build output is a test about whatever build somebody last ran, which is
+    not a property of the change being tested. It also fails in the one place it matters most,
+    a clean checkout, which is exactly where a suite is supposed to be trustworthy.
+    """
+    ignored = {line.rstrip("/") for line in
+               (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
+               if line.strip() and not line.startswith(("#", "*", "."))}
+
+    offenders = []
+    for test in (REPO / "tests").glob("test_*.py"):
+        text = test.read_text(encoding="utf-8")
+        for directory in sorted(ignored):
+            if f'REPO / "{directory}"' in text:
+                offenders.append(f"{test.name} reads from {directory}/, which is build output")
+    assert offenders == [], offenders

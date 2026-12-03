@@ -33,6 +33,42 @@ def case(catalog):
     return case_module.load(catalog=catalog)
 
 
+@pytest.fixture
+def run_bundle(catalog):
+    """One run's bundle, built here rather than read off disk.
+
+    The first version of these tests read whichever bundle happened to be sitting in the ignored
+    output directory, which is local debris: the suite passed on my machine and the first push
+    failed in CI on four tests at once. A test that reads the output of some previous run is a
+    test about that run, and it is only ever as good as what somebody last left there.
+    """
+    assessed = [{"control": c.id, "statement": c.statement, "satisfied_by": c.kind,
+                 "evidence": c.fact or c.attestation, "maps_to": list(c.maps_to),
+                 "unmapped_because": c.unmapped_because, "blocking": c.blocking,
+                 "state": {"fact": "held", "attestation": "attested",
+                           "gap": "declared_gap"}[c.kind],
+                 "detail": f"evidence for {c.id}"}
+                for c in catalog.controls]
+    by_state: dict[str, int] = {}
+    for entry in assessed:
+        by_state[entry["state"]] = by_state.get(entry["state"], 0) + 1
+
+    return {
+        "bundle_version": 1,
+        "subject": {"run_id": "provision-test-probe", "commit": "abc1234", "build": "99",
+                    "repository": "pe-agentic-platform"},
+        "controls": {
+            "catalog": {"version": catalog.version, "framework": catalog.framework,
+                        "source": catalog.source},
+            "assessed_on": "2026-12-03",
+            "exceptions": [],
+            "assessed": assessed,
+            "summary": {"total": len(assessed), "by_state": dict(sorted(by_state.items())),
+                        "blocking_failures": 0},
+        },
+    }
+
+
 # ------------------------------------------------- the document says what the sources say
 
 def test_the_committed_document_is_what_the_sources_render():
@@ -165,8 +201,8 @@ def test_the_standing_document_carries_no_run_and_no_state(case, catalog):
         assert control.id in rendered
 
 
-def test_the_same_argument_rendered_against_a_run_carries_its_state(case, catalog):
-    bundle = json.loads(next(iter((REPO / "bundles").glob("*.json"))).read_text(encoding="utf-8"))
+def test_the_same_argument_rendered_against_a_run_carries_its_state(case, catalog, run_bundle):
+    bundle = run_bundle
     rendered = case_module.render(case, catalog, bundle)
 
     assert "The state of this change" in rendered
@@ -174,10 +210,10 @@ def test_the_same_argument_rendered_against_a_run_carries_its_state(case, catalo
     assert bundle["controls"]["assessed_on"] in rendered
 
 
-def test_the_run_view_does_not_soften_a_failing_control(case, catalog):
+def test_the_run_view_does_not_soften_a_failing_control(case, catalog, run_bundle):
     """A control that did not hold reads as not held, in the document a risk function is given.
     A summary that rounds a failure into prose is the reason summaries are not evidence."""
-    bundle = json.loads(next(iter((REPO / "bundles").glob("*.json"))).read_text(encoding="utf-8"))
+    bundle = run_bundle
     for entry in bundle["controls"]["assessed"]:
         entry["state"] = "not_held"
         entry["detail"] = "it did not hold"
@@ -187,12 +223,25 @@ def test_the_run_view_does_not_soften_a_failing_control(case, catalog):
     assert rendered.count("NOT HELD") == len(bundle["controls"]["assessed"])
 
 
-def test_a_multi_line_reason_does_not_break_a_table(case, catalog):
-    bundle = json.loads(next(iter((REPO / "bundles").glob("*.json"))).read_text(encoding="utf-8"))
+def test_a_multi_line_reason_does_not_break_a_table(case, catalog, run_bundle):
+    bundle = run_bundle
     bundle["controls"]["assessed"][0]["detail"] = "first line\nsecond line\n\nthird"
 
     rendered = case_module.render(case, catalog, bundle)
     assert "first line second line third" in rendered
+
+
+def test_a_carried_finding_reads_as_carried_and_names_its_expiry(case, catalog, run_bundle):
+    """The register's whole point is that it is visible in what a risk function receives."""
+    run_bundle["controls"]["exceptions"] = [{
+        "control": "DEMO-SE-02", "findings": ["CVE-2026-00001"], "live": True,
+        "reason": "a reason\nwritten over\ntwo paragraphs",
+        "raised_by": "somebody",
+        "raised_on": "2026-12-01", "expires": "2026-12-31"}]
+
+    rendered = case_module.render(case, catalog, run_bundle)
+    assert "2026-12-31" in rendered
+    assert "a reason written over two paragraphs" in rendered
 
 
 def test_the_document_names_the_gap_and_the_expiring_attestation(case, catalog):
@@ -267,8 +316,10 @@ def test_a_case_with_no_claims_is_a_failure(tmp_path, catalog):
         case_module.load(empty, catalog)
 
 
-def test_the_run_view_can_be_rendered_from_the_command_line(tmp_path):
-    bundle = next(iter((REPO / "bundles").glob("*.json")))
+def test_the_run_view_can_be_rendered_from_the_command_line(tmp_path, run_bundle):
+    bundle = tmp_path / "bundle.json"
+    bundle.write_text(json.dumps(run_bundle), encoding="utf-8")
+
     out = tmp_path / "run.md"
     assert case_module.main(["--bundle", str(bundle), "--out", str(out)]) == 0
     assert "The state of this change" in out.read_text(encoding="utf-8")

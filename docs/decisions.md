@@ -878,3 +878,12 @@ it" does not.
 **It adds no evidence, deliberately.** Everything it asserts was already produced on every
 change. What was missing was the statement of what all of it is for, which is not a gap a
 seventeenth control would have closed.
+
+**What I got wrong, in the first push.** Four of the new tests read whichever assurance bundle
+happened to be sitting in `bundles/`. That directory is build output and it is ignored, so it is
+full on this machine and empty on a clean checkout. The suite was green locally and the push went
+red with four failures at once, which is the cheapest possible version of this mistake and still
+the wrong way round: a test that reads build output is a test about whatever build somebody last
+ran, and it fails in the one place a suite most needs to be trustworthy. The bundle is built in
+the test now, and a structural test fails the build if any test file reads from a directory the
+repository ignores.
