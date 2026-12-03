@@ -1,0 +1,96 @@
+name: Sandbox image
+
+# Builds, publishes and signs the image every agent runs in, and then prints the digest to pin.
+#
+# It does not update the pin itself, deliberately. A pin is a reviewed number: something a
+# person looked at and agreed to run. A build that rewrites its own pin is a build that decides
+# what the platform executes, and the whole supply chain position here is that nothing executes
+# without somebody having agreed to those bytes. So this prints the digest and stops, and the
+# commit that moves supply/pinned.toml is the review.
+#
+# It therefore runs when the recipe changes or when somebody asks, not on every push. The
+# consequence is that a Debian fix published tomorrow does not reach the sandbox until somebody
+# runs this and pins the result, and that is the honest shape of it rather than a claim that
+# patching is automatic. See docs/decisions.md D17.
+
+on:
+  push:
+    paths:
+      - "sandbox/Dockerfile"
+      - ".github/workflows/sandbox-image.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write          # the signing identity, as in containment.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the pin for the signer
+        id: pin
+        run: |
+          python - >> "$GITHUB_OUTPUT" <<'PY'
+          from supply import verify
+          pin = verify.cosign()
+          who = verify.signing()
+          print("cosign_url=" + pin["url"])
+          print("cosign_sha256=" + pin["sha256"])
+          print("issuer=" + who["issuer"])
+          PY
+
+      - name: Install cosign, and check it is the binary that was pinned
+        run: |
+          curl -sSL -o cosign '${{ steps.pin.outputs.cosign_url }}'
+          echo '${{ steps.pin.outputs.cosign_sha256 }}  cosign' | sha256sum -c -
+          chmod +x cosign && sudo mv cosign /usr/local/bin/cosign
+
+      - name: Sign in to the registry
+        run: |
+          echo '${{ secrets.GITHUB_TOKEN }}' \
+            | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+
+      # Built and pushed in one step so the digest the registry returns is the digest of the
+      # thing that was pushed, rather than one computed locally and hoped to match.
+      - name: Build and push
+        id: image
+        run: |
+          REPO="ghcr.io/${GITHUB_REPOSITORY,,}/sandbox"
+          docker build --file sandbox/Dockerfile --tag "$REPO:build-${GITHUB_RUN_ID}" sandbox/
+          docker push "$REPO:build-${GITHUB_RUN_ID}"
+
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' \
+            "$REPO:build-${GITHUB_RUN_ID}" | cut -d@ -f2)
+          echo "repository=$REPO" >> "$GITHUB_OUTPUT"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the image, and check the signature verifies
+        run: |
+          REF='${{ steps.image.outputs.repository }}@${{ steps.image.outputs.digest }}'
+          cosign sign --yes "$REF"
+          cosign verify "$REF" \
+            --certificate-oidc-issuer '${{ steps.pin.outputs.issuer }}' \
+            --certificate-identity-regexp '^https://github\.com/${{ github.repository }}/\.github/workflows/sandbox-image\.yml@refs/heads/master$'
+
+      # What a person reads and then commits. The build stops here on purpose.
+      - name: The lines to put in supply/pinned.toml
+        run: |
+          {
+            echo "## The image is published and signed. Nothing runs it until this is pinned."
+            echo
+            echo '```toml'
+            echo '[sandbox_image]'
+            echo 'repository = "${{ steps.image.outputs.repository }}"'
+            echo 'digest = "${{ steps.image.outputs.digest }}"'
+            echo "pinned_on = \"$(date -u +%Y-%m-%d)\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "repository = ${{ steps.image.outputs.repository }}"
+          echo "digest     = ${{ steps.image.outputs.digest }}"
