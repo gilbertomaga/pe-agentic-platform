@@ -177,6 +177,11 @@ sandbox tests skipped and a suite that skipped them proves nothing about contain
 
 ## Reading it
 
+`docs/assurance-case.md` is the place to start if the question is what this platform claims and
+why that claim should be believed. It is generated from the argument in `assurance/case.toml` and
+the control catalog, and the build fails if it ever stops matching them, so it is either current
+or the build is red. It needs no Python to read.
+
 `docs/decisions.md` is the decision log, with the reasoning rather than only the outcome, including
 the two defects I wrote and then found. `docs/owasp-mapping.md` maps the policy to the OWASP Top 10
 for Agentic Applications 2026: four addressed, five partial, one that does not apply yet.

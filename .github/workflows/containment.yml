@@ -212,6 +212,13 @@ jobs:
       - name: Audit gate
         run: python -m trail.gate
 
+      # The assurance case is what a risk function reads, and a hand written one is accurate on
+      # the day it is written and silently wrong afterwards. It is generated from the argument
+      # and the control catalog, and this step fails if the committed document is not what those
+      # two render. That is the only reason the document in docs/ can be read as current.
+      - name: The assurance case still says what the platform does
+        run: python -m assurance.case --check
+
       # Evidence is read out of what the steps produced, not asserted by the steps. The supply
       # collector hashes the OPA binary that is actually on PATH against the pin, so a workflow
       # edited to install it from somewhere else fails the control rather than printing a tick.
@@ -241,6 +248,16 @@ jobs:
       # The bundle is what a risk function receives, so it is signed as well. Its signature
       # cannot be a control inside it, for the obvious reason, so it travels beside it and the
       # receipt records it. assurance/system-of-record.md has the command to check it.
+      # The same standing argument with this change's state filled in. It is written beside the
+      # bundle and never committed, because it is about one change and the argument is not.
+      - name: Render the case for this change
+        if: always()
+        run: |
+          for bundle in bundles/*.json; do
+            [ -e "$bundle" ] || continue
+            python -m assurance.case --bundle "$bundle" --out "${bundle%.json}.case.md"
+          done
+
       - name: Sign the assurance bundle
         if: always()
         run: |

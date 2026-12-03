@@ -15,6 +15,7 @@ total = 198
 [files]
 "assurance/__init__.py" = 1
 "assurance/bundle.py" = 30
+"assurance/case.py" = 2
 "assurance/catalog.py" = 6
 "assurance/collect.py" = 4
 "assurance/exceptions.py" = 0

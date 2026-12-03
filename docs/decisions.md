@@ -829,3 +829,52 @@ the build if a workflow ever installs without it. The lesson is not that the hol
 that the test which was supposed to catch this class of thing had a shape, and anything outside
 that shape was invisible rather than failing. A structural test is as narrow as its pattern, and
 the only way to find out how narrow is to add something it does not cover.
+
+
+## D19 · The decision log is not an assurance case, and generating one is the only way it stays true
+
+**2026-12-03 · assurance**
+
+Eighteen entries of reasoning, in date order, addressed to an engineer. Reading that as an
+assurance case means holding all of it at once and assembling the argument yourself, which is
+work the reader should not be doing and which two readers will do differently.
+
+**A risk function opens with two questions and the log answers neither.** What are you claiming.
+And how would you know if that stopped being true. The log says why things were built this way,
+the catalog says what is checked, and between them there was no statement of the claim those
+checks are supposed to support.
+
+**So the argument is a file and the document is generated from it.** `assurance/case.toml` holds
+seven claims; `docs/assurance-case.md` is rendered from those claims and the control catalog, and
+`python -m assurance.case --check` fails the build if the committed document is not what those
+two render. That check is the only part of this worth arguing about, and the argument for it is
+short: a hand written assurance case is accurate on the day it is written and silently wrong
+afterwards, and silently wrong is worse than absent, because somebody relied on it. A generated
+one is worse still if it is generated once and committed, because it reads as if it could not be
+stale. The check is what makes the difference.
+
+**Two things fail at load.** Every control in the catalog has to be carried by exactly one claim.
+A control added later with no claim would otherwise sit outside the argument while the document
+still read as complete, which is precisely how a generated document goes back to lying; claiming
+one twice is also a failure, because two owners is no owner. And every decision a claim cites has
+to exist, because a citation that points at nothing survives review for the reason that nobody
+follows it.
+
+**The split that took the thinking was standing against per change.** The argument is standing.
+The state of any one change is not, and mixing them is how a document that was true of one build
+gets read as true of the platform. So the same generator produces two things: the committed
+document, which carries no date, no run and no states, and a per change view rendered beside each
+bundle in CI from that same argument with that change's states filled in. The committed one is
+the case. The other is the case answered for one change.
+
+**The field that stopped it being a prettier catalog was `defeater`.** The first draft had a
+claim and the controls under it, and it read like the catalog with headings. What changed it was
+requiring every claim to say what would make it false and what in the platform would tell you.
+Writing seven of those is also what surfaced the weakest one: C2 claims the record is tamper
+evident, and a hash chain detects an edited record and cannot detect a record never written. D4
+said that a month ago. The summary form let you read past it; a field headed "what would defeat
+it" does not.
+
+**It adds no evidence, deliberately.** Everything it asserts was already produced on every
+change. What was missing was the statement of what all of it is for, which is not a gap a
+seventeenth control would have closed.
