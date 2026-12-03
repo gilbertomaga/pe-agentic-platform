@@ -55,10 +55,19 @@ Nothing inside the platform can see an agent on somebody else's laptop, in anoth
 called straight from a CI job, and no code inside it ever could. So the denominator is as wide as
 the inventory handed to it and no wider, and the report says which it is every time.
 
-What it reads today is 33 percent of three, which is a true number about a platform with one
-user. The honest reading of that is not a percentage, it is that adoption has not been measured
-yet because there is nobody to measure. The cold run is the first external data point and it is
-one person, once.
+It reads nothing at all without an inventory, and that was learned the hard way. The first time
+this ran in CI it reported a hundred percent, because a runner is a clean checkout: the agent
+directory arrives empty, the build creates two agents, both come through the path, and the share
+is one. The denominator line said `this host only` and was true, and the number on the card said
+100 percent and was what anybody would quote.
+
+So without an inventory the reading is `not comparable` rather than a share, which is the same
+word the quality gate uses about coverage from a run that skipped tests, for the same reason: a
+number computed over a population that does not exist reads as a result, and it reads high.
+
+What it would read with one is still a true number about a platform with one user. That is not a
+percentage either, it is the statement that adoption has not been measured yet because there is
+nobody to measure. The cold run is the first external data point and it is one person, once.
 """
 
 [[measure]]
@@ -78,6 +87,11 @@ beside it, and the adoption percentage holds steady while that happens.
 Provisioning attempts that stopped at a gate are counted here too. They are not failures of the
 platform, they are its friction, and friction is what makes somebody look for the way around. A
 rising number here is the leading indicator of a falling number above.
+
+It needs the same inventory adoption needs, and for a sharper reason. Zero agents outside the
+path is the best possible reading and it is exactly what a machine with no agents on it produces.
+A measure whose healthiest value and whose uninformative value are the same number has to say
+which one it is looking at.
 """
 
 # ------------------------------------------------------------------------ the rest

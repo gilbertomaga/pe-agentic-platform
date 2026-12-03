@@ -51,6 +51,11 @@ def bundle():
                                                   "declared_gap": 1}}}}
 
 
+#: Any path at all. The readers only ask whether somebody handed over a population, not what is
+#: in it, because the census itself has already read it.
+AN_INVENTORY = Path("inventory.txt")
+
+
 class _Census:
     def __init__(self, through=("a",), outside=("b", "c"), stopped=0):
         self.through, self.outside, self.stopped_at_a_gate = through, outside, stopped
@@ -123,7 +128,7 @@ def test_containment_at_full_beside_a_shadow_platform_is_surfaced(the_map, runs,
                                                                   tmp_path):
     """Two measures each reading fine while the pair says the platform is containing less."""
     readings = report.assemble(the_map, _Census(outside=("b", "c")), runs, bundle,
-                               tmp_path / "none.jsonl")
+                               tmp_path / "none.jsonl", AN_INVENTORY)
     found = report.conflicts(readings)
     assert any("outside the platform entirely" in c for c in found)
 
@@ -131,7 +136,7 @@ def test_containment_at_full_beside_a_shadow_platform_is_surfaced(the_map, runs,
 def test_no_shadow_platform_means_no_conflict(the_map, runs, bundle, tmp_path):
     """Mutation. A conflict rule that always fires is a sentence, not a rule."""
     readings = report.assemble(the_map, _Census(outside=()), runs, bundle,
-                               tmp_path / "none.jsonl")
+                               tmp_path / "none.jsonl", AN_INVENTORY)
     assert not any("outside the platform entirely" in c for c in report.conflicts(readings))
 
 
@@ -143,7 +148,8 @@ def test_a_blocking_failure_beside_changes_clearing_is_surfaced(the_map, runs, b
 
 def test_friction_at_the_gate_is_surfaced_as_a_leading_indicator(the_map, runs, bundle,
                                                                  tmp_path):
-    readings = report.assemble(the_map, _Census(stopped=3), runs, bundle, tmp_path / "none.jsonl")
+    readings = report.assemble(the_map, _Census(stopped=3), runs, bundle,
+                               tmp_path / "none.jsonl", AN_INVENTORY)
     assert any("stopped at a gate" in c for c in report.conflicts(readings))
 
 
@@ -399,3 +405,62 @@ def test_a_measure_with_no_name_is_a_failure(tmp_path):
 def test_a_measure_the_map_does_not_carry_is_a_key_error(the_map):
     with pytest.raises(KeyError):
         the_map["uptime"]
+
+
+# ------------------------------------ a share over a population that is not there reads high
+
+def test_adoption_is_not_comparable_without_an_inventory(the_map, runs, bundle, tmp_path):
+    """The defect this was pushed with. On a runner the agent directory arrives empty, the build
+    makes two agents, both come through the path, and the north star reads a hundred percent."""
+    readings = report.assemble(the_map, _Census(through=("a", "b"), outside=()), runs, bundle,
+                               tmp_path / "none.jsonl")
+
+    assert readings["adoption"].value == ""
+    assert readings["adoption"].comparable is False
+    assert "inventory" in readings["adoption"].needs
+
+
+def test_the_shadow_signal_is_not_comparable_without_an_inventory(the_map, runs, bundle,
+                                                                  tmp_path):
+    """Its healthiest reading and its uninformative one are the same number, zero."""
+    readings = report.assemble(the_map, _Census(outside=()), runs, bundle,
+                               tmp_path / "none.jsonl")
+    assert readings["shadow_platform"].comparable is False
+
+
+def test_an_inventory_makes_the_same_census_comparable(the_map, runs, bundle, tmp_path):
+    """Mutation. If it reads not comparable either way, the rule is a permanent refusal."""
+    readings = report.assemble(the_map, _Census(through=("a", "b"), outside=()), runs, bundle,
+                               tmp_path / "none.jsonl", AN_INVENTORY)
+    assert readings["adoption"].value == "100% of known agents"
+    assert readings["adoption"].comparable is True
+
+
+def test_a_not_comparable_reading_cannot_be_given_a_number(the_map):
+    with pytest.raises(ValueError, match="not comparable and cannot carry a value"):
+        report.Reading(the_map["adoption"], value="100%", comparable=False, needs="an inventory")
+
+
+def test_a_blank_reading_has_to_say_what_it_would_take(the_map):
+    """A blank on a scorecard is read as nothing to report."""
+    with pytest.raises(ValueError, match="does not say what it would take"):
+        report.Reading(the_map["adoption"], comparable=False)
+
+
+def test_the_card_tells_not_available_and_not_comparable_apart(the_map, runs, bundle, tmp_path):
+    """One means there is no source. The other means there is one and this reading is useless.
+    Collapsing them loses the only difference that tells you whether work would fix it."""
+    readings = report.assemble(the_map, _Census(), runs, bundle, tmp_path / "none.jsonl")
+    rendered = report.render(the_map, readings, "2026-12-03")
+
+    assert "**not available**, needs a second Builder" in rendered
+    assert "**not comparable**, needs an inventory" in rendered
+
+
+def test_containment_at_full_beside_an_uncounted_shadow_is_surfaced(the_map, runs, bundle,
+                                                                    tmp_path):
+    """The stronger version of the conflict: the thing that would make containment fall is not
+    being measured at all, so the number cannot go down."""
+    readings = report.assemble(the_map, _Census(), runs, bundle, tmp_path / "none.jsonl")
+    found = report.conflicts(readings)
+    assert any("cannot go down" in c for c in found)

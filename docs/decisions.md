@@ -945,3 +945,25 @@ the commit it ran against, because lead time starts when the change was written 
 that. A run whose commit is not in the clone is marked rather than dated from the run, since a lead
 time measured from when the pipeline noticed a change is the pipeline's latency wearing a delivery
 measure's name.
+
+**What I got wrong, and the build told me within the hour.** The first CI run of this reported
+adoption at a hundred percent. A runner is a clean checkout: the agent directory is build output
+so it arrives empty, the build then provisions two agents, both of them come through the path,
+and the share is one. The denominator line read `this host only` and was true. The number on the
+card read 100 percent and was what anybody would quote.
+
+That is the exact failure this platform exists to catch, arriving in the thing built to catch it:
+a number that can only go up, measured from a vantage point where the bad case cannot exist. It is
+also the north star measure, so it was the worst of the six to get wrong.
+
+Adoption and the shadow platform now read `not comparable` unless somebody hands over an
+inventory, which is the same word the quality gate uses about coverage from a run that skipped
+tests and is the same reasoning: a share computed over a population that does not exist reads as a
+result, and it reads high. `not_comparable` is kept distinct from `not_available` on the card,
+because one says there is no source and the other says there is one and this reading cannot be
+judged, and only the second is fixed by doing some work.
+
+The shadow signal makes the point sharper than adoption does. Zero agents outside the path is its
+healthiest possible reading and it is exactly what a machine with no agents on it produces. A
+measure whose best value and whose uninformative value are the same number has to say which one it
+is looking at, every time.

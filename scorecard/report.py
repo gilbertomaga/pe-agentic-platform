@@ -38,13 +38,23 @@ from trail import trail
 
 @dataclass(frozen=True)
 class Reading:
-    """One measure, as at one moment, with everything needed to argue about it."""
+    """One measure, as at one moment, with everything needed to argue about it.
+
+    Three shapes, and the middle one was added after the scorecard reported a hundred percent
+    adoption from a runner that had been alive for three minutes. `not_available` means there is
+    no source. `not_comparable` means there is a source and this particular reading cannot be
+    judged, which is the same distinction, in the same words, the quality gate makes about a
+    coverage report from a run that skipped tests. Both fail in the flattering direction if they
+    are collapsed into a number.
+    """
     measure: measures_module.Measure
     value: str = ""
     detail: str = ""
-    #: What it would take for a `not_available` measure to become a number.
+    #: What it would take to become a number. Required whenever there is no value.
     needs: str = ""
     numbers: dict = field(default_factory=dict)
+    #: False when the source exists and this reading was taken somewhere it cannot mean anything.
+    comparable: bool = True
 
     def __post_init__(self) -> None:
         if not self.measure.reportable and self.value:
@@ -52,11 +62,23 @@ class Reading:
                 f"{self.measure.id} is not available and cannot carry a value. Putting a number "
                 "against a measure with no source is how a gap turns into a figure somebody "
                 "later quotes.")
-        if self.measure.reportable and not self.value:
+        if not self.comparable and self.value:
+            raise ValueError(
+                f"{self.measure.id} is not comparable and cannot carry a value. A share computed "
+                "over a population that does not exist reads as a result, and it reads high.")
+        if self.measure.reportable and self.comparable and not self.value:
             raise ValueError(
                 f"{self.measure.id} is {self.measure.state} and has no value. A measure that can "
                 "be read and was not is a different problem from one that cannot be read, and "
                 "the scorecard has to tell them apart.")
+        if not self.value and not self.needs:
+            raise ValueError(
+                f"{self.measure.id} has no value and does not say what it would take to have "
+                "one. A blank on a scorecard is read as nothing to report.")
+
+    @property
+    def why_blank(self) -> str:
+        return "not available" if not self.measure.reportable else "not comparable"
 
     @property
     def denominator(self) -> str:
@@ -79,7 +101,18 @@ def _first_sentence(text: str) -> str:
     return head if head.endswith(".") else head + "."
 
 
-def read_adoption(measure, census) -> Reading:
+#: What a census needs before its share means anything. Without it the denominator is whatever
+#: agents happen to be on the machine doing the counting, and on a runner created for this build
+#: that is only the agents this build just made.
+INVENTORY_NEEDED = ("an inventory of where agents actually are, so the denominator is the "
+                    "population rather than whatever is on the machine doing the counting")
+
+
+def read_adoption(measure, census, inventory=None) -> Reading:
+    if inventory is None:
+        return Reading(measure, comparable=False, needs=INVENTORY_NEEDED,
+                       numbers={"through": len(census.through),
+                                "outside": len(census.outside), "total": census.total})
     return Reading(measure,
                    value=f"{_pct(len(census.through), census.total)} of known agents",
                    detail=(f"{len(census.through)} through the path, {len(census.outside)} "
@@ -88,7 +121,10 @@ def read_adoption(measure, census) -> Reading:
                             "total": census.total})
 
 
-def read_shadow(measure, census) -> Reading:
+def read_shadow(measure, census, inventory=None) -> Reading:
+    if inventory is None:
+        return Reading(measure, comparable=False, needs=INVENTORY_NEEDED,
+                       numbers={"stopped_at_a_gate": census.stopped_at_a_gate})
     return Reading(measure,
                    value=f"{len(census.outside)} outside the path",
                    detail=(f"{census.stopped_at_a_gate} provisioning attempts stopped at a gate, "
@@ -215,7 +251,14 @@ def conflicts(readings: dict[str, Reading]) -> list[str]:
     found = []
     contained = readings.get("containment")
     shadow = readings.get("shadow_platform")
-    if contained and shadow and shadow.numbers.get("outside", 0) > 0:
+    if contained and shadow and not shadow.comparable:
+        found.append(
+            f"Containment reads {contained.value} and the measure that would make it fall is not "
+            "comparable. Nothing can execute outside the runtime, so everything counted here is "
+            "contained by construction, and the agents that never came to the platform are not "
+            "in the denominator. A containment number whose denominator is not being counted "
+            "cannot go down.")
+    elif contained and shadow and shadow.numbers.get("outside", 0) > 0:
         found.append(
             f"Containment reads {contained.value} while {shadow.numbers['outside']} agents are "
             "outside the platform entirely. The share of agent work that is contained is holding "
@@ -242,10 +285,10 @@ def conflicts(readings: dict[str, Reading]) -> list[str]:
 # ---------------------------------------------------------------------------- assembling
 
 def assemble(the_map: measures_module.Map, census, runs: list[dict], bundle: dict,
-             trail_path: Path) -> dict[str, Reading]:
+             trail_path: Path, inventory: Path | None = None) -> dict[str, Reading]:
     readers = {
-        "adoption": lambda m: read_adoption(m, census),
-        "shadow_platform": lambda m: read_shadow(m, census),
+        "adoption": lambda m: read_adoption(m, census, inventory),
+        "shadow_platform": lambda m: read_shadow(m, census, inventory),
         "leverage": read_leverage,
         "velocity": lambda m: read_velocity(m, runs),
         "containment": lambda m: read_containment(m, trail_path, census),
@@ -271,7 +314,7 @@ def render(the_map: measures_module.Map, readings: dict[str, Reading], as_at: st
     out += ["| measure | reading | against | state |", "|---|---|---|---|"]
     for measure in the_map.six:
         reading = readings[measure.id]
-        value = reading.value or f"**not available**, needs {reading.needs}"
+        value = reading.value or f"**{reading.why_blank}**, needs {reading.needs}"
         star_mark = " (north star)" if measure.north_star else ""
         against = _first_sentence(measure.baseline or measure.baseline_absent)
         out += [f"| **{measure.name}**{star_mark} | {value} | {against} | {measure.state} |"]
@@ -281,7 +324,10 @@ def render(the_map: measures_module.Map, readings: dict[str, Reading], as_at: st
     if signal:
         out += ["Watched beside them, because it moves first:", "",
                 "| signal | reading |", "|---|---|"]
-        out += [f"| **{m.name}** | {readings[m.id].value} |" for m in signal]
+        out += [f"| **{m.name}** | "
+                + (readings[m.id].value
+                   or f"**{readings[m.id].why_blank}**, needs {readings[m.id].needs}")
+                + " |" for m in signal]
         out += [""]
 
     tensions = conflicts(readings)
@@ -303,9 +349,17 @@ def render(the_map: measures_module.Map, readings: dict[str, Reading], as_at: st
             out += [f"**Reads.** {reading.value}. {reading.detail}.", "",
                     f"**Out of.** {reading.denominator}", "",
                     f"**Against.** {measure.baseline}", ""]
-        else:
+        elif not measure.reportable:
             out += [f"**Not available.** {reading.denominator}", "",
                     f"It becomes a number when there is {reading.needs}, and not before.", ""]
+        else:
+            out += ["**Not comparable.** There is a source and this reading cannot be judged "
+                    "from it. The share would be computed over whatever agents are on the "
+                    "machine doing the counting, which on a runner created for this build is "
+                    "only the agents this build just made, and the number it produces is high "
+                    "every time.", "",
+                    f"**Would be out of.** {reading.denominator}", "",
+                    f"It becomes a number when there is {reading.needs}.", ""]
         if measure.note:
             out += [measure.note, ""]
 
@@ -338,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
     runs = json.loads(args.runs.read_text(encoding="utf-8"))
     bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
 
-    readings = assemble(the_map, census, runs, bundle, args.trail)
+    readings = assemble(the_map, census, runs, bundle, args.trail, args.inventory)
     as_at = args.as_at or datetime.now().date().isoformat()
     document = render(the_map, readings, as_at)
 
@@ -350,6 +404,7 @@ def main(argv: list[str] | None = None) -> int:
         args.as_json.write_text(json.dumps({
             "as_at": as_at, "map_version": the_map.version,
             "readings": {r.measure.id: {"state": r.measure.state, "value": r.value,
+                                        "comparable": r.comparable,
                                         "denominator": r.denominator, "needs": r.needs,
                                         "numbers": r.numbers}
                          for r in readings.values()},
@@ -359,9 +414,9 @@ def main(argv: list[str] | None = None) -> int:
         print(document)
         return 0
 
-    unavailable = [r.measure.id for r in readings.values() if not r.value]
-    print(f"{len(the_map.six)} measures, {len(unavailable)} not available"
-          + (f" ({', '.join(unavailable)})" if unavailable else "")
+    blank = {r.measure.id: r.why_blank for r in readings.values() if not r.value}
+    print(f"{len(the_map.six)} measures, {len(blank)} without a number"
+          + (f" ({', '.join(f'{k}: {v}' for k, v in blank.items())})" if blank else "")
           + f", {len(conflicts(readings))} conflicts")
     return 0
 
