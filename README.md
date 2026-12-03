@@ -51,6 +51,13 @@ are named, and an action that cannot show the separation is refused rather than 
 control in the catalog names either references into the client's framework or the reason it has
 none, and the catalog refuses to load on silence.
 
+**Its own code is analysed too.** The one thing never examined here was the thing doing the
+examining. The analyser's first run found two contracts that were only asserted, so they
+disappeared under `python -O`, and both were the lowest severity in the list: the threshold
+decides what stops a change, not what is worth fixing. Findings above it block, the rest are
+counted in every bundle, and the four it found at the threshold are answered on their own lines
+with the reason, so the rule stays live for the next parse somebody adds. See D18.
+
 **Security scanning that blocks, decided in one place.** The history is scanned for secrets and
 the image that runs is scanned for known vulnerabilities. Neither scanner decides: both report,
 and the control catalog reads the evidence, so the severity that stops a build is a reviewed line

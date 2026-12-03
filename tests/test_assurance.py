@@ -801,3 +801,60 @@ def test_no_cosign_means_the_image_signature_was_not_checked(monkeypatch):
     verified, detail = collect.verify_image_signature("ghcr.io/x/y@sha256:" + "a" * 64)
     assert verified is None
     assert "not on PATH" in detail
+
+
+# ------------------------------- the two contracts a static analyser found were only asserted
+
+def test_the_published_shape_is_enforced_and_not_merely_asserted(evidence, trail_path,
+                                                                 catalog, monkeypatch):
+    """An assert is removed by `python -O`, so this contract held everywhere except wherever
+    somebody had turned optimisation on. Three other pathways read that shape."""
+    monkeypatch.setattr(bundle_module, "STEP_FIELDS", ("step", "something_else"))
+    with pytest.raises(RuntimeError) as refused:
+        build(evidence, trail_path, catalog)
+    assert "published shape" in str(refused.value)
+
+
+def test_the_fact_key_set_is_enforced_and_not_merely_asserted(evidence, trail_path, monkeypatch):
+    """The catalog refuses a control naming a key this does not produce, and that refusal is
+    worth nothing if the check behind it disappears under -O."""
+    monkeypatch.setattr(collect, "PRODUCES", collect.PRODUCES + ("something.invented",))
+    with pytest.raises(RuntimeError) as refused:
+        collect.facts("run-1", evidence, trail_path)
+    assert "something.invented" in str(refused.value)
+
+
+# ------------------------------------------------- static analysis of this platform's own code
+
+def bandit_report(tmp_path, severities):
+    path = tmp_path / "bandit.json"
+    path.write_text(json.dumps({"results": [
+        {"issue_severity": s, "test_id": f"B{100 + i}", "filename": f"a/b{i}.py",
+         "line_number": i} for i, s in enumerate(severities)]}), encoding="utf-8")
+    return path
+
+
+def test_a_finding_at_or_above_the_threshold_is_not_held(tmp_path):
+    written = collect.security_evidence(
+        None, None, static=bandit_report(tmp_path, ["LOW", "MEDIUM", "LOW"]))["static_analysis"]
+    assert written["above_threshold"] == 1
+    assert written["below_threshold"] == 2
+    assert written["above_threshold_ids"], "a count alone is not something anybody can act on"
+
+
+def test_findings_below_the_threshold_are_counted_rather_than_dropped(tmp_path):
+    """The two real defects the first run found were both below it, so the count is the thing
+    that makes somebody read them once."""
+    written = collect.security_evidence(
+        None, None, static=bandit_report(tmp_path, ["LOW"] * 16))["static_analysis"]
+    assert written["above_threshold"] == 0
+    assert written["below_threshold"] == 16
+
+
+def test_no_static_analysis_report_is_not_a_clean_one(evidence, trail_path):
+    security = json.loads((evidence / "security.json").read_text(encoding="utf-8"))
+    security.pop("static_analysis", None)
+    (evidence / "security.json").write_text(json.dumps(security), encoding="utf-8")
+    found = collect.facts("run-1", evidence, trail_path)["security.static_analysis_clean"]
+    assert found.state == "not_evidenced"
+    assert "nothing analysed" in found.detail

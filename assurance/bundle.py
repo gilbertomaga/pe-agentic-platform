@@ -84,7 +84,13 @@ def _steps(records: list[dict]) -> list[dict]:
 
     steps = [by_step[k] for k in sorted(by_step)]
     for step in steps:
-        assert tuple(step) == STEP_FIELDS, "the projection drifted from the published shape"
+        # Raised, not asserted. This holds the shape three other pathways consume, and an
+        # assert is removed by `python -O`, so the contract would hold everywhere except
+        # wherever somebody had turned optimisation on. A static analyser found this.
+        if tuple(step) != STEP_FIELDS:
+            raise RuntimeError(
+                f"the projection drifted from the published shape: got {tuple(step)}, "
+                f"the contract is {STEP_FIELDS}")
     return steps
 
 

@@ -196,3 +196,27 @@ def test_a_pin_file_that_does_not_say_whose_signature_stops(tmp_path):
     with pytest.raises(supply.Unpinned) as refused:
         supply.signing(partial)
     assert "identity_regexp" in str(refused.value)
+
+
+def test_nothing_is_installed_from_the_package_index_without_its_hash():
+    """Structural, and it closes a hole the other structural test could not see.
+
+    That one counts downloads against checksum checks, and a package index is neither a curl
+    nor a sha256sum. So the build verified every binary it fetched over HTTP and installed
+    whatever the index served, for weeks, without the inconsistency being visible anywhere.
+    """
+    offenders = []
+    for workflow in (REPO / ".github" / "workflows").glob("*.yml"):
+        text = workflow.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if "pip install" in line and "--require-hashes" not in line:
+                offenders.append(f"{workflow.name}: {line.strip()}")
+    assert offenders == [], offenders
+
+
+def test_every_pinned_package_carries_a_hash():
+    pinned = (REPO / "requirements-ci.txt").read_text(encoding="utf-8")
+    wanted = [l for l in pinned.splitlines() if l and not l.startswith(("#", " "))]
+    assert wanted, "nothing is pinned, so --require-hashes would have nothing to check"
+    assert pinned.count("--hash=sha256:") == len(wanted), (
+        "a package without a hash makes --require-hashes refuse the whole file")

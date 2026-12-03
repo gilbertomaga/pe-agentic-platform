@@ -52,8 +52,11 @@ jobs:
               print(f"{name}_sha256=" + pin["sha256"])
           PY
 
-      - name: Install pytest
-        run: python -m pip install --quiet pytest pytest-cov
+      # Pinned by version and by hash, like everything else this build pulls in.
+      # --require-hashes makes pip refuse the whole set if any file is not what
+      # requirements-ci.txt says it is.
+      - name: Install what the build needs from the package index
+        run: python -m pip install --quiet --require-hashes -r requirements-ci.txt
 
       - name: Confirm a Docker daemon is reachable
         run: docker info --format '{{.ServerVersion}}'
@@ -110,6 +113,17 @@ jobs:
           mkdir -p scans
           gitleaks git --no-banner --redact --exit-code 0 \
             --report-format json --report-path scans/gitleaks.json .
+
+      # Static analysis of this platform's own code, which is the half of Module 4's security
+      # note that was still open. It reports and does not decide, like the other two scanners:
+      # the threshold that stops a change is a line in a control, not a flag here. Its first
+      # run found two contracts that were only asserted, so they vanished under `python -O`.
+      - name: Analyse this platform's own source
+        if: always()
+        run: |
+          mkdir -p scans
+          python -m bandit -r assurance golden_path policy quality runtime supply trail \
+            -f json -o scans/bandit.json -q || true
 
       - name: Scan the image that runs for known vulnerabilities
         if: always()
@@ -209,6 +223,7 @@ jobs:
             --sbom sbom-sandbox-image.cdx.json --out evidence/supply.json
           python -m assurance.collect security \
             --secrets scans/gitleaks.json --image scans/trivy.json \
+            --static scans/bandit.json \
             --target '${{ steps.pin.outputs.image }}' --out evidence/security.json
 
       # The bundle is assembled even when the change failed, and it says which control failed.
@@ -243,6 +258,7 @@ jobs:
             bundles/
             evidence/
             scans/trivy.json
+            scans/bandit.json
             sbom-sandbox-image.cdx.json
             sbom-sandbox-image.cdx.json.sigstore.json
           retention-days: 90

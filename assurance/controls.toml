@@ -126,6 +126,13 @@ unmapped_because = "Plausibly within the clause on unauthorised access, but that
 blocking = true
 
 [[control]]
+id = "DEMO-SE-04"
+statement = "This platform's own source is analysed on every change, and a finding at or above the agreed severity blocks."
+fact = "security.static_analysis_clean"
+unmapped_because = "No clause in the available requirement set covers secure development of the platform itself, as opposed to the data it handles."
+blocking = true
+
+[[control]]
 id = "DEMO-SE-02"
 statement = "The image that executes is scanned for known vulnerabilities, and a finding with a fix available blocks."
 fact = "security.image_free_of_fixable_vulnerabilities"

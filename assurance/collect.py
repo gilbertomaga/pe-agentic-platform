@@ -59,6 +59,7 @@ PRODUCES = (
     "supply.bill_of_materials",
     "supply.bill_of_materials_signed",
     "security.no_committed_secrets",
+    "security.static_analysis_clean",
     "security.image_free_of_fixable_vulnerabilities",
 )
 
@@ -158,10 +159,12 @@ def _security(evidence: dict | None) -> dict[str, Fact]:
         missing = Fact(None, "no security.json in the evidence directory; the scanners did not "
                              "run, which is not the same finding as a clean scan")
         return {"security.no_committed_secrets": missing,
+                "security.static_analysis_clean": missing,
                 "security.image_free_of_fixable_vulnerabilities": missing}
 
     secrets = evidence.get("secrets") or {}
     image = evidence.get("image_vulnerabilities") or {}
+    static = evidence.get("static_analysis") or {}
     found = secrets.get("findings")
     fixable = image.get("fixable")
 
@@ -177,6 +180,17 @@ def _security(evidence: dict | None) -> dict[str, Fact]:
             # Deliberately none. A committed secret is not a thing to carry for a month, it is
             # a thing to rotate, so there is nothing here for an exception to match on.
             findings=()),
+        # Above the threshold blocks; below it is counted and read once, which is not the same
+        # thing. The two defects this found on its first run were both below it. See D18.
+        "security.static_analysis_clean": Fact(
+            static.get("above_threshold") == 0 if static.get("above_threshold") is not None
+            else None,
+            f"{static.get('scanner', 'scanner')} over {static.get('scanned', '?')}: "
+            f"{static.get('above_threshold')} at or above {static.get('threshold', '?')}, "
+            f"{static.get('below_threshold')} below it"
+            if static.get("above_threshold") is not None else
+            "nothing analysed this platform's own code",
+            findings=tuple(static.get("above_threshold_ids") or ())),
         "security.image_free_of_fixable_vulnerabilities": Fact(
             fixable == 0 if fixable is not None else None,
             f"{image.get('scanner', 'scanner')} on {image.get('target', '?')}: "
@@ -247,8 +261,12 @@ def facts(run_id: str, evidence_dir: Path, trail_path: Path) -> dict[str, Fact]:
     found.update(_supply(_read(evidence_dir / "supply.json")))
 
     # The contract this module publishes is the key set, so it is checked rather than trusted.
-    assert set(found) == set(PRODUCES), (
-        f"collect.facts and collect.PRODUCES disagree: {set(found) ^ set(PRODUCES)}")
+    # Raised and not asserted, for the same reason as the projection in bundle.py: the catalog
+    # refuses to load a control naming a key this does not produce, and that refusal is worth
+    # nothing if the check behind it disappears under `python -O`.
+    if set(found) != set(PRODUCES):
+        raise RuntimeError(
+            f"collect.facts and collect.PRODUCES disagree: {set(found) ^ set(PRODUCES)}")
     return found
 
 
@@ -267,7 +285,11 @@ def from_junit(path: Path) -> dict:
     A suite that skipped the sandbox tests is green and proves nothing about containment, and the
     pass count cannot tell you that, so the skips are read by name rather than counted.
     """
-    root = ElementTree.parse(path).getroot()
+    # nosec B314 - the XML parsed here is written by this build's own test run, in the
+    # same job, seconds before. Skipped at the line rather than in a config, so the rule
+    # stays live for the next parse somebody adds, which may read something a stranger
+    # sent. A blanket skip would make that one invisible.
+    root = ElementTree.parse(path).getroot()  # nosec B314
     suite = root if root.tag == "testsuite" else root.find("testsuite")
 
     total = int(suite.get("tests", 0))
@@ -391,8 +413,15 @@ def verify_signature(signed: Path) -> tuple[bool | None, str]:
     return True, f"signed by {who['identity_regexp'].strip('^$')}, verified"
 
 
+#: What a static analysis finding has to reach before it stops a change. Below it the findings
+#: are counted and read, which is a different thing from ignored: the two real defects the first
+#: run turned up were both below this line. See docs/decisions.md D18.
+STATIC_THRESHOLD = ("MEDIUM", "HIGH")
+
+
 def security_evidence(secrets: Path | None, image: Path | None, target: str = "",
-                      severities: str = "HIGH,CRITICAL") -> dict:
+                      severities: str = "HIGH,CRITICAL",
+                      static: Path | None = None) -> dict:
     """Scanner output turned into evidence, with the findings themselves left behind.
 
     A secret scanner's report contains the secrets. Copying that into an assurance bundle, which
@@ -427,6 +456,21 @@ def security_evidence(secrets: Path | None, image: Path | None, target: str = ""
             # Named, because "three fixable highs" is a number and these are the work.
             "fixable_ids": sorted({v.get("VulnerabilityID", "?") for v in fixable})[:20],
         }
+
+    if static is not None and static.exists():
+        report = json.loads(static.read_text(encoding="utf-8"))
+        results = report.get("results") or []
+        over = [r for r in results if r.get("issue_severity") in STATIC_THRESHOLD]
+        evidence["static_analysis"] = {
+            "scanner": "bandit",
+            "scanned": "this platform's own source",
+            "threshold": STATIC_THRESHOLD[0],
+            "above_threshold": len(over),
+            "below_threshold": len(results) - len(over),
+            "above_threshold_ids": sorted({
+                f"{r.get('test_id')} {Path(r.get('filename', '?')).name}:{r.get('line_number')}"
+                for r in over})[:20],
+        }
     return evidence
 
 
@@ -446,6 +490,7 @@ def main(argv: list[str] | None = None) -> int:
     scans.add_argument("--secrets", type=Path, default=None)
     scans.add_argument("--image", type=Path, default=None)
     scans.add_argument("--target", default="")
+    scans.add_argument("--static", type=Path, default=None)
     scans.add_argument("--out", type=Path, required=True)
 
     args = parser.parse_args(argv)
@@ -454,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.what == "supply":
         written = supply_evidence(args.sbom)
     else:
-        written = security_evidence(args.secrets, args.image, args.target)
+        written = security_evidence(args.secrets, args.image, args.target, static=args.static)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(written, indent=2, sort_keys=True), encoding="utf-8")

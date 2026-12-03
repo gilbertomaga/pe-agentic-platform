@@ -64,7 +64,10 @@ def docker_argv(
         "--name", f"run-{run_id}",
         "--network", "none",                 # D1: zero egress
         "--read-only",                       # root filesystem is immutable
-        "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
+        # nosec B108 - a path inside the container, not a file on this machine. The
+        # whole point of the line is that the only writable place in there is a tmpfs
+        # that is wiped with the container.
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",  # nosec B108
         "--user", "65534:65534",             # nobody, never root
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",

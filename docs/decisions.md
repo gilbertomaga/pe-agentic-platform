@@ -783,3 +783,49 @@ identity worth naming; it is an ingredient now rather than the thing that execut
 smaller problem and not none. The signing identity is a workflow on a branch, so it is worth
 exactly what the protection on that branch is worth, and that is the forge's configuration rather
 than this platform's.
+
+
+## D18 · The analyser found two controls that were only asserted
+
+**2026-12-03 · security, quality, supply chain**
+
+The other half of Module 4's security note. There was no static analysis of this platform's own
+code, so the one thing never examined here was the thing doing the examining.
+
+**It found twenty two things, and the two that mattered were the lowest severity in the list.**
+Both were `assert` statements holding contracts. One kept the step shape three other pathways
+consume; the other kept the fact key set the control catalog is checked against. `python -O`
+removes asserts, so both contracts held everywhere except wherever somebody had turned
+optimisation on, and the catalog's refusal to load a control naming an unknown key rested on a
+check that could evaporate. Both raise now, and both have a test that runs under `-O`.
+
+That is the argument for reading findings below the threshold rather than only counting them.
+Had the gate been set to block at MEDIUM and the rest discarded, these two would have been
+discarded with them.
+
+**The threshold blocks at MEDIUM, and the four it found there are answered at the line.** Three
+are XML parsing, which is a real class of problem and not one here: the files parsed are written
+by this build's own test run, in the same job, seconds earlier. The fourth is a path inside the
+container, which the analyser cannot know. Each is skipped on its own line with the reason beside
+it, rather than switched off in a configuration file, so the rule stays live for the next parse
+somebody adds, which may well read something a stranger sent. A blanket skip would make that one
+invisible, which is how a suppression becomes a hole.
+
+**The threshold decides what stops a change. It does not decide what is worth fixing.** Those are
+different questions and keeping them apart is the whole discipline: sixteen findings remain below
+the line, all of them this platform shelling out to docker, opa, cosign, trivy and gitleaks on
+purpose, and the count is in every bundle so somebody reads it again when it moves.
+
+**One more hole, found by going looking.** Adding an analyser meant one more thing arriving from
+outside, which was reason enough to look at the ones already there. The build verified every
+binary it fetched over HTTP against a pinned checksum and then ran `pip install pytest
+pytest-cov` with no version and no hash. The inconsistency had been sitting there for weeks and
+was invisible, because the structural test counts curl calls against sha256sum calls and a
+package index is neither.
+
+Fourteen packages are pinned by version and hash now, installed with `--require-hashes` so pip
+refuses the whole set if any file is not what is written down, and a second structural test fails
+the build if a workflow ever installs without it. The lesson is not that the hole existed. It is
+that the test which was supposed to catch this class of thing had a shape, and anything outside
+that shape was invisible rather than failing. A structural test is as narrow as its pattern, and
+the only way to find out how narrow is to add something it does not cover.

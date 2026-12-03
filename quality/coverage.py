@@ -86,7 +86,11 @@ def _normal(path: str) -> str:
 def read(path: Path) -> Report:
     """Whichever of the two formats this is, or a refusal that names what it found."""
     try:
-        root = ElementTree.parse(path).getroot()
+        # nosec B314 - the XML parsed here is written by this build's own test run, in the
+        # same job, seconds before. Skipped at the line rather than in a config, so the rule
+        # stays live for the next parse somebody adds, which may read something a stranger
+        # sent. A blanket skip would make that one invisible.
+        root = ElementTree.parse(path).getroot()  # nosec B314
     except ElementTree.ParseError as broken:
         raise Unreadable(f"{path} is not XML: {broken}") from broken
 

@@ -61,4 +61,8 @@ Agent runtime, policy layer, audit trail and golden path. Python, Docker, OPA.
   attached, and that pattern stays anchored at both ends. See D16.
 - The image build never writes `supply/pinned.toml`. It prints the digest and stops; the
   commit that moves the pin is the review. See D17.
+- A static analysis finding is answered on its own line with the reason, never switched
+  off in a config: a blanket skip blinds the next one. See D18.
+- Nothing arrives from the package index without a version and a hash, and there is a
+  structural test for that too.
 - Nothing in here may modify `policy/`.

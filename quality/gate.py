@@ -79,7 +79,11 @@ def load(path: Path = DEFAULT_BASELINE) -> Baseline:
 
 def skipped_tests(junit: Path) -> list[str]:
     """Which tests did not run. An empty list is the only state coverage can be judged from."""
-    root = ElementTree.parse(junit).getroot()
+    # nosec B314 - the XML parsed here is written by this build's own test run, in the
+    # same job, seconds before. Skipped at the line rather than in a config, so the rule
+    # stays live for the next parse somebody adds, which may read something a stranger
+    # sent. A blanket skip would make that one invisible.
+    root = ElementTree.parse(junit).getroot()  # nosec B314
     suite = root if root.tag == "testsuite" else root.find("testsuite")
     return sorted(f"{case.get('classname', '?')}::{case.get('name', '?')}"
                   for case in suite.iter("testcase")
