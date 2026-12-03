@@ -967,3 +967,71 @@ The shadow signal makes the point sharper than adoption does. Zero agents outsid
 healthiest possible reading and it is exactly what a machine with no agents on it produces. A
 measure whose best value and whose uninformative value are the same number has to say which one it
 is looking at, every time.
+
+
+## D21 · An objective nobody agreed is a target, and calling it a service level is the failure
+
+**2026-12-03 · observability**
+
+Module 5, component 1. Metrics, logs and traces, and service levels that say what "reliable
+enough" is as a number rather than as a feeling.
+
+**The first decision was which pillar this platform already had and was about to duplicate.** The
+audit trail is structured, append only and hash chained, and it is the obvious thing to point a
+collector at. That would be expensive to undo. The trail is evidence: it has an integrity
+guarantee that is the whole point of it and a retention policy somebody is held to. Telemetry is
+operational, lossy on purpose, and thrown away on a schedule chosen for cost. Point a collector at
+the trail and the collector's retention starts governing the evidence. So they are two streams
+describing the same events, deliberately, and a structural test fails the build if the service
+levels ever import the trail.
+
+**Traces are the right shape and metrics are derived from them.** What a Builder does is run one
+command that does several things in order, which is a trace with a span per step, and it answers
+the question they actually ask: not whether the platform is up, but where their twenty seconds
+went. Every number in the service levels is computed from spans, because emitting counters beside
+them is two sources of the same truth that drift the first time somebody adds a span and forgets
+the counter.
+
+**Every objective names the person who agreed it, or says who would have to.** None of the four
+are agreed, because there are no Builders to agree them with, and the file says so in each one
+rather than once at the top. This is the whole component. An SLO is a negotiated promise between
+the people who run a thing and the people who depend on it, and an objective set alone by the
+person who built the platform is a target. Targets are useful. The failure is calling a target a
+service level, which is how a number somebody picked on a Tuesday ends up quoted in a gate review
+as a commitment the business made.
+
+**A refusal is an answer, and that is the part a client will disagree with.** SLO-03 measures the
+share of provisioning runs that reached a verdict, where a stopped gate counts as available and
+only a traceback does not. A client's service desk may well count a refusal as a failed request.
+That disagreement is worth having explicitly rather than discovering during an incident, and it is
+written into the objective as the first thing to put in front of whoever owns their SLO practice.
+
+**SLO-04 exists because of the cold run.** The platform reported that no Docker daemon was
+reachable when the real problem was that Docker was not installed, and it threw away the one line
+of output that said so in favour of Docker's own boilerplate footer. Nobody filed that as an
+outage. The person just stopped. So one objective holds every step that stops somebody to naming a
+cause, at a hundred percent, and it counts refusals as well as failures: a refusal is the platform
+working and a refusal nobody can act on is the platform failing, and only the message tells them
+apart.
+
+**Scalability has no objective and says why.** A figure derived from one machine running one agent
+at a time would describe arithmetic rather than the platform. An attribute left out of the file
+reads as covered, so it is in the file, declared, with what it would take to become a number.
+
+**Alerting is on burn over the window, never on one bad run.** The same judgment the escape
+alerting already makes about a gated action waiting for its approver: paging somebody for the
+system working as designed is how a channel becomes noise that gets muted. And an SLI with fewer
+than ten observations reports `not comparable` rather than a percentage of three, which is the
+lesson from the scorecard reading a hundred percent adoption on a runner, arriving in time to be
+built in rather than fixed afterwards.
+
+**The build measures the levels and does not fail on them.** A build that goes red on a number one
+person invented is a gate wearing an SLO's name. The flag that turns it into a gate is written and
+not passed, and the day somebody agrees the objectives is the day it gets passed.
+
+**One thing the instrumentation found on its own.** Wrapping the provisioning command in a span
+meant calling it end to end in a test for the first time, and that surfaced that `main` read the
+module's agent root for one decision and a bound default for the next. They are the same object in
+normal use, so there was no bug, and they disagree the moment anything redirects one of them.
+Passing the root explicitly fixed it, and the tests that found it took the untested part of that
+command from thirty uncovered lines to eleven.

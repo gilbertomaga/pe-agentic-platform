@@ -1,0 +1,110 @@
+# The service levels: what "reliable enough" is, as numbers.
+#
+# Every objective here names either the person who agreed it or the reason nobody has. That field
+# is the whole file. An SLO is a negotiated promise between the people who run a thing and the
+# people who depend on it, and an SLO set by the person who built the platform, alone, is a
+# target. Targets are useful. They are not service levels, and calling them that is how a number
+# somebody invented on a Tuesday ends up quoted in a gate review as something the business agreed
+# to.
+#
+# None of these are agreed. There are no Builders on this platform to agree them with, which is
+# the same gap the adoption measure reports and the same one the residual risk attestation carries
+# a name against. They are written as proposals, with who would have to agree each one, so that
+# the conversation has a starting point rather than a blank page.
+#
+# Each objective names:
+#   attribute       the quality attribute it holds the platform to
+#   sli             how it is measured, from spans, specifically enough to go and check
+#   objective       the number
+#   window          what the number is measured over
+#   symptom         what a Builder actually experiences when this is breached. Alerts fire on
+#                   this, not on the raw signal underneath it
+#   agreed_with     the person who agreed it, or `not_negotiated_because` with who would have to
+#
+# A quality attribute with no objective says so below rather than being left out, because a
+# missing attribute reads as covered.
+
+version = "1"
+service = "pe-agentic-platform"
+
+# ------------------------------------------------------------------------- performance
+
+[[objective]]
+id = "SLO-01"
+attribute = "performance"
+name = "Provisioning is fast enough not to be worth avoiding"
+sli = "the 95th percentile duration of the `provision` span"
+objective = "95% of provisioning runs complete in under 30 seconds"
+window = "the last 50 runs"
+symptom = "A Builder runs the first command in the README and waits long enough to wonder whether it is stuck."
+not_negotiated_because = """
+There is nobody to negotiate it with. Thirty seconds is where it sits today with room above, not
+a number anybody asked for. The person who would have to agree it is the first Builder who
+provisions an agent for real work, and the right time to ask is after they have done it twice.
+"""
+
+[[objective]]
+id = "SLO-02"
+attribute = "performance"
+name = "A plan run reaches a verdict rather than the clock"
+sli = "the share of `run` spans that ended in a decision rather than the wall clock limit"
+objective = "99% of plan runs reach a verdict"
+window = "the last 50 runs"
+symptom = "A Builder's agent is killed by the timeout instead of being told what it did, so they learn nothing from the run they waited for."
+not_negotiated_because = """
+The timeout is a containment control before it is a performance one, so the number that matters
+to a Builder and the number that matters to security are the same number pulling in opposite
+directions. That is a negotiation with two parties and this platform has neither of them yet.
+"""
+
+# ------------------------------------------------------------------------ availability
+
+[[objective]]
+id = "SLO-03"
+attribute = "availability"
+name = "The platform answers, including when the answer is no"
+sli = "the share of `provision` spans carrying a verdict, which a run that threw does not"
+objective = "99% of provisioning runs end in an answer"
+window = "the last 50 runs"
+symptom = "A Builder gets a traceback instead of a verdict, and cannot tell whether the platform refused them or broke."
+not_negotiated_because = """
+A refusal is an answer and counts as available, which is the part a client's own availability
+definition is most likely to disagree with. Their service desk may well count a refusal as a
+failed request. That disagreement is worth having explicitly rather than discovering during an
+incident, and it is the first thing to put in front of whoever owns their SLO practice.
+"""
+
+[[objective]]
+id = "SLO-04"
+attribute = "availability"
+name = "Anything that stops somebody says why, in terms they can act on"
+sli = "the share of `step` spans that did not execute whose message names a cause"
+objective = "100% of steps that stop somebody name a cause"
+window = "the last 50 runs"
+symptom = "A Builder is stopped, reads the output, and still does not know what to change. They stop using the platform rather than ask."
+not_negotiated_because = """
+This one is not negotiable downwards and is written at 100 on purpose. It is here because of what
+the cold run found: the platform reported that no daemon was reachable when the real problem was
+that Docker was not installed, and it discarded the one line of output that said so in favour of
+Docker's own boilerplate footer. Nobody filed that as an outage. The person just stopped.
+
+It is still marked as not negotiated, because the number being obviously right is not the same as
+somebody having agreed to be held to it.
+"""
+
+# -------------------------------------------------------------- declared, with no objective
+
+[[attribute_without_objective]]
+attribute = "scalability"
+because = """
+There is no objective for scalability and inventing one would be the easiest fake number in this
+file. Scalability is a statement about behaviour under load, the platform has one user, and a
+figure derived from a single machine running one agent at a time would describe arithmetic rather
+than the platform.
+
+What can be said instead, and is said rather than scored: each agent runs in its own container
+with its own wall clock limit and nothing shared between them, so the shape is horizontal. Whether
+it holds is unknown, because nothing has ever run two at once.
+
+It becomes an objective when there is enough concurrent work to measure one, and not before.
+"""

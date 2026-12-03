@@ -24,6 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     # The signing identity is the workflow itself. There is no private key anywhere to hold,
     # rotate or lose, which is the whole argument for doing it this way. See docs/decisions.md D16.
+    env:
+      # The platform emits spans only when something names a file for them, so a Builder
+      # running one command gets no span dump. The build names one, because the service
+      # levels are measured from spans and nothing else.
+      PLATFORM_TELEMETRY_FILE: telemetry/spans.jsonl
     permissions:
       contents: read
       id-token: write
@@ -215,6 +220,18 @@ jobs:
       - name: Audit gate
         run: python -m trail.gate
 
+      # The service levels, measured from the spans the steps above emitted. It does not fail
+      # the build on a breach yet: there are four objectives and nobody has agreed any of them,
+      # and a build that goes red on a number one person invented is a gate wearing an SLO's
+      # name. --alert-on-burn is what turns it into one, the day somebody agrees them.
+      - name: Measure the service levels
+        if: always()
+        run: |
+          python -m observability.slo --telemetry telemetry/spans.jsonl \
+            --out telemetry/service-levels.md \
+            --json telemetry/service-levels.json
+          cat telemetry/service-levels.md >> "$GITHUB_STEP_SUMMARY"
+
       # The assurance case is what a risk function reads, and a hand written one is accurate on
       # the day it is written and silently wrong afterwards. It is generated from the argument
       # and the control catalog, and this step fails if the committed document is not what those
@@ -300,6 +317,7 @@ jobs:
             evidence/
             scorecard/scorecard.md
             scorecard/scorecard.json
+            telemetry/
             scans/trivy.json
             scans/bandit.json
             sbom-sandbox-image.cdx.json

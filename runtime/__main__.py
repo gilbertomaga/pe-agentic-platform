@@ -28,6 +28,7 @@ from pathlib import Path
 
 from golden_path import new_agent
 from policy import evaluate
+from observability import telemetry
 from runtime import runner, sandbox
 
 USAGE = "usage: python -m runtime <plan-file>"
@@ -53,6 +54,12 @@ def main(argv: list[str] | None = None) -> int:
     if not argv:
         print(USAGE)
         return 2
+
+    with telemetry.span("run", plan=str(argv[0])) as live:
+        return _plan_run(argv, live)
+
+
+def _plan_run(argv: list[str], live: dict) -> int:
 
     plan_path = Path(argv[0])
     if not plan_path.exists():
@@ -119,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"     {stream} | {line}")
                 if step.result.argv:
                     print("     ran | " + " ".join(step.result.argv))
+
+    # Same distinction as provisioning: how it ended is an attribute, not a status. A run
+    # that was refused reached a verdict. A run killed by the wall clock did not.
+    live["verdict"] = run.stopped_because
 
     print(f"\n{run.stopped_because}, {len(run.executed)} of {len(actions)} actions executed")
     return 0 if run.stopped_because == "completed" else 1

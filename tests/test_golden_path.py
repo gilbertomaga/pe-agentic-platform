@@ -9,6 +9,7 @@ import os
 import pytest
 
 from golden_path import new_agent
+from observability import telemetry
 from policy import evaluate
 
 # Same rule as the containment tests: locally these may skip, in CI they must run.
@@ -133,3 +134,56 @@ def test_provisioning_leaves_a_runnable_plan(tmp_path):
         name = f"{action['verb']}:{action['target']}"
         assert name in declared, f"the example plan asks for {name}, which the agent never declared"
         assert action["command"], f"{name} has no command"
+
+
+@pytest.fixture
+def path_in_a_sandbox(tmp_path, monkeypatch):
+    """The whole command, against a throwaway agent root and a trail that goes nowhere.
+
+    `record` writes to the default trail, and its default is bound at import, so the trail is
+    intercepted at the call rather than redirected by a path. The point is to exercise `main`
+    end to end without a test leaving provisioning records in the repository's own evidence.
+    """
+    written = []
+    monkeypatch.setattr(new_agent, "AGENTS", tmp_path)
+    monkeypatch.setattr(new_agent.trail, "append",
+                        lambda *args, **kwargs: written.append((args, kwargs)))
+    telemetry.reset()
+    return written
+
+
+@needs_opa
+def test_the_whole_command_provisions_and_says_so(path_in_a_sandbox, capsys):
+    assert new_agent.main(["probe"]) == 0
+
+    out = capsys.readouterr().out
+    assert "GOLDEN PATH CLEAR" in out
+    assert "agent.toml" in out, "the path created files and named none of them"
+    assert [kwargs.get("approver") for args, kwargs in path_in_a_sandbox] != []
+
+
+@needs_opa
+def test_a_provisioning_run_carries_its_verdict_on_the_span(path_in_a_sandbox):
+    """SLO-03 tells a refusal from a crash by whether the span has a verdict. If provisioning
+    stops writing one, the availability objective silently starts reading every run as a crash."""
+    new_agent.main(["probe"])
+
+    spans = [s for s in telemetry.tracer().emitted if s.name == "provision"]
+    assert len(spans) == 1
+    assert spans[0].attributes["verdict"] == "provisioned"
+    assert spans[0].milliseconds > 0
+
+
+@needs_opa
+def test_a_run_stopped_at_a_gate_still_carries_a_verdict(path_in_a_sandbox, tmp_path):
+    """A stopped gate is the path working, so it is an answer. Only a crash is not."""
+    workspace = new_agent.provision("probe", root=tmp_path)
+    (workspace / "agent.toml").write_text(
+        'name = "probe"\npurpose = "a probe"\nactions = ["read:customer_data"]\n',
+        encoding="utf-8")
+
+    assert new_agent.main(["probe"]) == 1
+
+    span = next(s for s in telemetry.tracer().emitted if s.name == "provision")
+    assert span.attributes["verdict"] == "stopped at a gate"
+    assert span.status_code == telemetry.OK

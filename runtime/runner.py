@@ -34,6 +34,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from observability import telemetry
 from policy import evaluate
 from runtime import alert, sandbox
 from supply import verify as supply
@@ -169,10 +170,13 @@ def execute(
         trail.append(run_id, step, prompt, action.verb, action.target, outcome, reason, event,
                      approver=approver, evidence=evidence, path=trail_path)
 
-    for index, action in enumerate(actions, start=1):
-        if index > max_steps:
-            return Run(run_id, tuple(steps), "step_limit")
+    def one(index: int, action: Action) -> Run | None:
+        """One action, start to finish. Returns the Run that stops here, or None.
 
+        Extracted so a span can wrap the whole step rather than being threaded
+        through five separate exits. What a Builder waits for is the step, not the
+        policy call inside it, so the step is what gets timed.
+        """
         # 1. Scope. What this agent declared, which the policy has already narrowed.
         if action.name not in allowed:
             reason = f"{action.name} is not in this agent's declared actions"
@@ -228,5 +232,25 @@ def execute(
 
         if not ran:
             return Run(run_id, tuple(steps), "failed")
+
+        return None
+
+    for index, action in enumerate(actions, start=1):
+        if index > max_steps:
+            return Run(run_id, tuple(steps), "step_limit")
+
+        with telemetry.span("step", step=index, action=action.name) as live:
+            stop = one(index, action)
+            last = steps[-1] if steps else None
+            if last is not None and last.step == index:
+                # A refusal is not an error. The span says OK and names the reason, so
+                # the service level can count steps that stopped somebody without
+                # treating the platform working as the platform failing.
+                live["executed"] = last.executed
+                live["outcome"] = last.outcome
+                live["why"] = last.reason
+                live["ok"] = last.executed or last.outcome != "failed"
+        if stop is not None:
+            return stop
 
     return Run(run_id, tuple(steps), "completed")

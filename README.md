@@ -177,6 +177,11 @@ sandbox tests skipped and a suite that skipped them proves nothing about contain
 
 ## Reading it
 
+`observability/slos.toml` is what "reliable enough" means as numbers, and every objective in it
+names the person who agreed it or says who would have to. None are agreed, because there is nobody
+to agree them with. `python -m observability.slo --telemetry <spans>` measures them from the spans
+the platform's own commands emit, which go nowhere unless `PLATFORM_TELEMETRY_FILE` names a file.
+
 `scorecard/measures.toml` is the map of the six performance measures: what each asks, where its
 number comes from, what it is a share of, and what movement is measured against. One of the six has
 no source and says so, in its place among the six, because a gap at the end of a list of five is

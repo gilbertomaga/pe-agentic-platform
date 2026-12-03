@@ -22,6 +22,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from observability import telemetry
 from policy import evaluate
 from supply import verify as supply
 from trail import trail
@@ -155,6 +156,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     name = argv[0]
+    with telemetry.span("provision", agent=name) as live:
+        return _provision_run(name, live)
+
+
+def _provision_run(name: str, live: dict) -> int:
 
     # Checked before anything is created, not when the first gate reaches for it. Without this
     # the path left a traceback and an agent directory with no provisioning record behind it,
@@ -170,7 +176,10 @@ def main(argv: list[str] | None = None) -> int:
     # "created" on every run. Somebody re-running it after an edit has to wonder whether their
     # file survived, which is a cheap way to lose the trust the decision was protecting.
     existing = (AGENTS / name / "agent.toml").exists()
-    workspace = provision(name)
+    # The root is passed rather than left to the default. They are the same object in
+    # normal use, and the line above reads the module global while a bound default never
+    # moves, so the two can disagree the moment anything redirects one of them.
+    workspace = provision(name, AGENTS)
 
     # Name the files, not just the folder. Provisioning writes three and the output used to
     # mention none of them, so the first thing a newcomer does is ls to find out what they got.
@@ -186,6 +195,11 @@ def main(argv: list[str] | None = None) -> int:
         cleared &= gate.passed
 
     record(name, cleared)
+    # The verdict is an attribute rather than a status, because a stopped gate is the path
+    # working. A provisioning run whose span carries no verdict is one that crashed, and
+    # telling those two apart is what SLO-03 is for: a Builder who gets a traceback cannot
+    # tell whether the platform refused them or broke, and only one of those is theirs.
+    live["verdict"] = "provisioned" if cleared else "stopped at a gate"
     print("\n" + ("GOLDEN PATH CLEAR, the agent is ready to run."
                   if cleared else
                   "STOPPED at a failing gate. The path does not continue past a red gate."))
