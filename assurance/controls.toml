@@ -146,10 +146,10 @@ blocking = true
 
 [[control]]
 id = "DEMO-SC-04"
-statement = "The image that executes is signed by a named publisher identity."
-gap = "This platform consumes a base image rather than producing one, and nothing signs that image under an identity this platform could name. It closes at the point the platform builds its own image, which is also what closes the zlib exception. Narrowed on 2026-12-03 from a claim about every artifact to the one that is still true: what this platform produces is now signed, and what it consumes is not. See docs/decisions.md D10 and D16."
-unmapped_because = "As DEMO-SC-01: the supply chain is absent from the available requirement set."
-blocking = false
+statement = "The image that executes is signed by a named publisher identity, and the platform verifies that identity rather than only attaching it."
+fact = "supply.image_signed"
+unmapped_because = "As DEMO-SC-01. Signing and provenance are absent from the available requirement set, which is itself worth raising: it is the clause a regulated client is most likely to have and this one does not."
+blocking = true
 
 [[control]]
 id = "DEMO-SE-03"

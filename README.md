@@ -20,7 +20,14 @@ record carries the digest of the image the step ran on, inside the hash.
 the build's actions by commit, all in `supply/pinned.toml` with the command that produced each
 value. The runtime refuses to start on an image that is named by tag.
 
-**What it produces is signed; what it consumes is not.** The bill of materials and every
+**It builds the image it runs, and signs it.** The image gate fired twice in seventeen days on
+the same cause: Debian published a fix, the official image was not rebuilt against it, and there
+was no digest to move to. Consuming an image means waiting for somebody else to patch it. The
+sandbox image is built here now, signed by the workflow that built it, and verified against that
+identity before the evidence says so. The build prints the digest and stops: a pin is a number
+somebody agreed to run. See D17.
+
+**What it produces is signed.** The bill of materials and every
 assurance bundle carry a detached signature, keyless, so there is no private key anywhere to hold
 or lose. The build verifies the signature it just made, and the collector verifies it again on the
 way into the bundle, because a signature nobody checks is a file. The verification names whose

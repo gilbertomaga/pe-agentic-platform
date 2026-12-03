@@ -137,7 +137,7 @@ def cosign(path: Path = PINNED) -> dict:
 def signing(path: Path = PINNED) -> dict:
     """Who a signature has to be from before this platform calls it verified."""
     pin = _load(path).get("signing", {})
-    for field in ("issuer", "identity_regexp"):
+    for field in ("issuer", "identity_regexp", "image_identity_regexp"):
         if not pin.get(field):
             raise Unpinned(
                 f"{path} does not say which {field} a signature must carry. Verifying a "

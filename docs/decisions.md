@@ -721,3 +721,57 @@ now says only what is still true: the image that executes is not signed, because
 consumes it rather than producing it. What this platform produces is signed. What it consumes is
 not. That gap closes with the image, and the image is what the zlib exception expiring on
 14 December is pointed at.
+
+
+## D17 · Building the image, because consuming one was a hope
+
+**2026-12-03 · supply chain, CI**
+
+The image gate fired twice in seventeen days on the same cause. On 16 November it found two
+fixable vulnerabilities in zlib, Debian had published a fix, the official Python image had not
+been rebuilt against it, and there was no digest to move to. They went into the exception
+register with an expiry pointed at this entry. On 3 December the gate fired again on a new one
+in libzstd, same shape, same reason, and the register did exactly what it was built to do: a
+finding nobody had looked at blocked the build on the day it appeared.
+
+Two firings on the same cause is not bad luck. Consuming a base image means the only response
+available to a published fix is to wait for somebody else to rebuild, and a platform whose
+patching story is "wait" does not have one. The exception register was holding the position, and
+a register holding a position is the thing that becomes permanent.
+
+**So the platform builds its image.** One file, one instruction that matters, which is to update
+the packages. Nothing is added: an agent sandbox with more in it is a larger thing to defend, and
+every package is another component somebody has to account for in a bill of materials.
+
+**It is signed, and that closes the oldest gap here.** D10 said a digest is not a signature and
+that nothing signed the base image under an identity this platform could name. That was true for
+as long as the platform ran somebody else's image. It runs its own now, signed by the workflow
+that built it, and the control that was a declared gap since the beginning is a verified fact.
+There are two identities rather than one, because the workflow that builds the image is not the
+workflow that signs the evidence, and a single pattern covering both would have to be loose
+enough to cover both.
+
+**What is given up, and it is real.** This build is not reproducible. `apt-get upgrade` installs
+whatever Debian is serving at the moment it runs, so the same file built a week apart gives two
+different images. I considered pinning every package version to get reproducibility back, and did
+not, because that reintroduces exactly the problem this entry exists to solve: a pinned package
+list is a list somebody has to update by hand before a fix can reach the sandbox, which is the
+waiting again with more steps. The trade is the right way round. What is fixed is the thing that
+executes, by digest, not the recipe that produced it, and the digest is reviewed before anything
+runs it.
+
+**The build does not update its own pin.** It publishes, signs, prints the digest and stops. A
+pin is a number a person looked at and agreed to run, and a build that rewrites its own pin
+decides what the platform executes, which is the one thing the whole supply chain position here
+exists to prevent. The commit that moves `supply/pinned.toml` is the review.
+
+The consequence is honest and worth stating rather than discovering: a Debian fix published
+tomorrow does not reach the sandbox until somebody runs that workflow and pins the result. This
+is not automatic patching. It is the ability to patch, which the platform did not have at all
+until today, with a human step in front of it that I would rather keep.
+
+**What this does not fix.** The base image is still somebody else's and still unsigned by any
+identity worth naming; it is an ingredient now rather than the thing that executes, which is a
+smaller problem and not none. The signing identity is a workflow on a branch, so it is worth
+exactly what the protection on that branch is worth, and that is the forge's configuration rather
+than this platform's.

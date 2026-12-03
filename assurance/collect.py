@@ -54,6 +54,7 @@ PRODUCES = (
     "tests.containment_exercised",
     "quality.no_new_untested_code",
     "supply.image_pinned",
+    "supply.image_signed",
     "supply.policy_engine_verified",
     "supply.bill_of_materials",
     "supply.bill_of_materials_signed",
@@ -116,6 +117,7 @@ def _supply(evidence: dict | None) -> dict[str, Fact]:
     if evidence is None:
         missing = Fact(None, "no supply.json in the evidence directory")
         return {"supply.image_pinned": missing,
+                "supply.image_signed": missing,
                 "supply.policy_engine_verified": missing,
                 "supply.bill_of_materials": missing,
                 "supply.bill_of_materials_signed": missing}
@@ -125,6 +127,12 @@ def _supply(evidence: dict | None) -> dict[str, Fact]:
     return {
         "supply.image_pinned": Fact(
             "@sha256:" in image, image or "no image recorded"),
+        # The image the platform produces, checked against the identity that may produce it.
+        # Until 2026-12-03 this was a declared gap, because the platform ran an image somebody
+        # else built and nothing signed it under a name. See D17.
+        "supply.image_signed": Fact(
+            evidence.get("image_signature_verified"),
+            evidence.get("image_signature_detail") or "nothing checked a signature on the image"),
         "supply.policy_engine_verified": Fact(
             bool(evidence.get("policy_engine_verified")),
             evidence.get("policy_engine_detail")
@@ -284,7 +292,13 @@ def from_junit(path: Path) -> dict:
 
 def supply_evidence(sbom: Path | None = None) -> dict:
     """Supply chain evidence, checked here rather than reported by the step that installed it."""
-    evidence: dict = {"image": supply.sandbox_image()}
+    reference = supply.sandbox_image()
+    verified, detail = verify_image_signature(reference)
+    evidence: dict = {
+        "image": reference,
+        "image_signature_verified": verified,
+        "image_signature_detail": detail,
+    }
 
     pin = supply.opa()
     installed = shutil.which("opa")
@@ -321,6 +335,29 @@ def supply_evidence(sbom: Path | None = None) -> dict:
 #: Where a detached signature sits beside the thing it signs. One convention, so that whoever
 #: receives a bundle does not have to be told where to look.
 SIGNATURE_SUFFIX = ".sigstore.json"
+
+
+def verify_image_signature(reference: str) -> tuple[bool | None, str]:
+    """Check the image's signature against the identity allowed to have produced it.
+
+    A different identity from the one that signs the evidence, because a different workflow
+    builds the image. One pattern covering both would have to be loose enough to cover both.
+    """
+    signer = shutil.which("cosign")
+    if not signer:
+        return None, "cosign is not on PATH, so the image signature was not checked"
+
+    who = supply.signing()
+    done = subprocess.run(
+        [signer, "verify", reference,
+         "--certificate-oidc-issuer", who["issuer"],
+         "--certificate-identity-regexp", who["image_identity_regexp"]],
+        capture_output=True, text=True)
+
+    if done.returncode != 0:
+        tail = (done.stderr.strip().splitlines() or ["no detail"])[-1]
+        return False, f"the image signature did not verify: {tail}"
+    return True, f"signed by the workflow that built it, verified against {who['issuer']}"
 
 
 def verify_signature(signed: Path) -> tuple[bool | None, str]:

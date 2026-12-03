@@ -763,3 +763,41 @@ def test_an_unchecked_signature_reads_as_unevidenced_and_a_bad_one_as_not_held(e
     supply_json["bill_of_materials"]["signature_detail"] = "did not verify"
     (evidence / "supply.json").write_text(json.dumps(supply_json), encoding="utf-8")
     assert collect.facts("run-1", evidence, trail_path)[key].state == "not_held"
+
+
+def test_the_image_is_checked_against_the_identity_that_may_have_built_it(monkeypatch):
+    """A different workflow builds the image than signs the evidence, so a different identity.
+    One pattern covering both would have to be loose enough to cover both."""
+    seen = {}
+
+    def record(argv, **kwargs):
+        seen["argv"] = argv
+        return subprocess.CompletedProcess(argv, 0, "Verified OK", "")
+
+    monkeypatch.setattr(collect.shutil, "which", lambda name: "/usr/local/bin/cosign")
+    monkeypatch.setattr(collect.subprocess, "run", record)
+
+    verified, _ = collect.verify_image_signature("ghcr.io/x/y@sha256:" + "a" * 64)
+    assert verified is True
+
+    argv, who = seen["argv"], collect.supply.signing()
+    assert argv[argv.index("--certificate-identity-regexp") + 1] == who["image_identity_regexp"]
+    assert who["image_identity_regexp"] != who["identity_regexp"], (
+        "one identity for two workflows is a pattern loose enough for both")
+
+
+def test_an_image_signature_that_does_not_verify_is_not_held(monkeypatch):
+    monkeypatch.setattr(collect.shutil, "which", lambda name: "/usr/local/bin/cosign")
+    monkeypatch.setattr(collect.subprocess, "run",
+                        lambda argv, **k: subprocess.CompletedProcess(
+                            argv, 1, "", "no matching signatures"))
+    verified, detail = collect.verify_image_signature("ghcr.io/x/y@sha256:" + "a" * 64)
+    assert verified is False
+    assert "no matching signatures" in detail
+
+
+def test_no_cosign_means_the_image_signature_was_not_checked(monkeypatch):
+    monkeypatch.setattr(collect.shutil, "which", lambda name: None)
+    verified, detail = collect.verify_image_signature("ghcr.io/x/y@sha256:" + "a" * 64)
+    assert verified is None
+    assert "not on PATH" in detail

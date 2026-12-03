@@ -8,18 +8,31 @@
 # say who made them or that they are safe. See docs/decisions.md D10 for where that line sits.
 
 [sandbox_image]
-# The image every sandbox runs. A tag is a label the publisher can move, so it says who published
-# the image and not what is in it. The digest is the image.
+# The image every sandbox runs. This platform builds it now rather than consuming one, because
+# the image gate fired twice in seventeen days on the same cause: Debian published a fix, the
+# official image was not rebuilt against it, and there was no digest to move to.
 #
-#   TOKEN=$(curl -s "https://auth.docker.io/token?service=registry.docker.io\
-#     &scope=repository:library/python:pull" | jq -r .token)
-#   curl -sI -H "Authorization: Bearer $TOKEN" \
-#     -H "Accept: application/vnd.oci.image.index.v1+json" \
-#     https://registry-1.docker.io/v2/library/python/manifests/3.12-slim \
-#     | grep -i docker-content-digest
+# Built by .github/workflows/sandbox-image.yml, which publishes, signs and then prints this
+# digest and stops. It does not write this file. A pin is a number somebody looked at and
+# agreed to run, and a build that rewrites its own pin decides what the platform executes.
 #
-# This is the multi-architecture index digest, so `docker run python@sha256:...` still resolves
-# to the right build per platform. Re-running that command is how you check this is current.
+# Signed by the workflow's own identity, verifiable without asking us for anything:
+#
+#   cosign verify ghcr.io/gilbertomaga/pe-agentic-platform/sandbox@sha256:ec76... #     --certificate-oidc-issuer https://token.actions.githubusercontent.com #     --certificate-identity-regexp '.../sandbox-image\.yml@refs/heads/master$'
+repository = "ghcr.io/gilbertomaga/pe-agentic-platform/sandbox"
+digest = "sha256:ec7627529f614194a133f3e62ae0b97a6f9c15e197da8b0b347a007f9ca7502e"
+pinned_on = "2026-12-03"
+
+[base_image]
+# What the sandbox image is built from, kept here so the chain is readable in one place rather
+# than only in the Dockerfile. Nothing runs this directly; it is the input to a build.
+#
+#   TOKEN=$(curl -s "https://auth.docker.io/token?service=registry.docker.io#     &scope=repository:library/python:pull" | jq -r .token)
+#   curl -sI -H "Authorization: Bearer $TOKEN" #     -H "Accept: application/vnd.oci.image.index.v1+json" #     https://registry-1.docker.io/v2/library/python/manifests/3.12-slim #     | grep -i docker-content-digest
+#
+# Nothing signs this one under an identity this platform can name, which is why DEMO-SC-04 was
+# a declared gap for as long as the platform ran it directly. It is now an ingredient rather
+# than the thing that executes, and what executes is signed. See docs/decisions.md D17.
 repository = "python"
 was_tagged = "3.12-slim"
 digest = "sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b"
@@ -97,6 +110,11 @@ pinned_on = "2026-12-03"
 # workflow in the repository, including one a pull request added.
 issuer = "https://token.actions.githubusercontent.com"
 identity_regexp = "^https://github\\.com/gilbertomaga/pe-agentic-platform/\\.github/workflows/containment\\.yml@refs/heads/master$"
+
+# The image is signed by the workflow that builds it, which is a different one, so it is a
+# different identity. One pattern covering both would have to be loose enough to cover both,
+# and a pattern that covers more than it needs to is the thing anchoring was for.
+image_identity_regexp = "^https://github\\.com/gilbertomaga/pe-agentic-platform/\\.github/workflows/sandbox-image\\.yml@refs/heads/master$"
 
 [evidence_store_emulator]
 # An S3 compatible server the build starts, so the path that hands a bundle to the client's

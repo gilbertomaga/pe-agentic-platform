@@ -59,4 +59,6 @@ Agent runtime, policy layer, audit trail and golden path. Python, Docker, OPA.
   their control set changes, so nothing in the runtime may depend on its contents.
 - A signature is verified against the identity in `supply/pinned.toml`, never merely
   attached, and that pattern stays anchored at both ends. See D16.
+- The image build never writes `supply/pinned.toml`. It prints the digest and stops; the
+  commit that moves the pin is the review. See D17.
 - Nothing in here may modify `policy/`.
