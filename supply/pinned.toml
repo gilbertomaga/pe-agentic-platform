@@ -72,6 +72,32 @@ asset = "gitleaks_8.30.1_linux_x64.tar.gz"
 sha256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 pinned_on = "2026-11-16"
 
+[cosign]
+# The signer. D10 said a digest is not a signature and that this is where the line sits; this is
+# the tool that moves it. It is pinned like everything else, and the recursion is worth naming:
+# the thing that gives this platform's output a publisher identity arrives with none of its own,
+# so a checksum is what it gets. Its own checksum file is signed, and verifying that needs a
+# working cosign, which is the problem it would be solving.
+#
+#   curl -sL https://github.com/sigstore/cosign/releases/download/v3.1.6/\
+#     cosign_checksums.txt | grep cosign-linux-amd64$
+repository = "sigstore/cosign"
+version = "v3.1.6"
+asset = "cosign-linux-amd64"
+sha256 = "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
+pinned_on = "2026-12-03"
+
+[signing]
+# Who this platform will accept a signature from. A signature verifies against somebody, and a
+# verification that accepts anybody is the theatre D10 refused to put a green tick on. The
+# identity is the workflow itself, issued by the OIDC provider of the forge it runs on, so there
+# is no private key anywhere to hold, rotate or lose.
+#
+# The regexp is anchored on purpose. Left open at the end it would accept a signature from any
+# workflow in the repository, including one a pull request added.
+issuer = "https://token.actions.githubusercontent.com"
+identity_regexp = "^https://github\\.com/gilbertomaga/pe-agentic-platform/\\.github/workflows/containment\\.yml@refs/heads/master$"
+
 [evidence_store_emulator]
 # An S3 compatible server the build starts, so the path that hands a bundle to the client's
 # evidence store is exercised against a real API rather than a stubbed one in a unit test.

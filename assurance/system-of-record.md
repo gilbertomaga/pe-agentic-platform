@@ -68,6 +68,26 @@ tells you. So `assurance.sink.ObjectStore.check` reads the lock configuration fi
 the whole operation if it is not there. A change whose evidence could not be filed is an
 unevidenced change, which is a different and more useful finding than a change that passed.
 
+## Checking the signature, as whoever receives it
+
+Each bundle is filed with a detached signature beside it, at the same key plus
+`.sigstore.json`. It is keyless: the certificate was issued to the build's own identity for the
+length of the run, so there is no key for this platform to hold and none for anybody to steal.
+
+A recipient verifies it without trusting us, and without asking us for anything:
+
+    cosign verify-blob <bundle>.json \
+      --bundle <bundle>.json.sigstore.json \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-identity-regexp '<the pattern in supply/pinned.toml>'
+
+The identity is the point. Verifying without naming whose signature you will accept accepts
+anybody's, so the pattern is anchored at both ends: it names one workflow on one branch in one
+repository, rather than anything that happened to be signed by something.
+
+What this does not establish is that the branch is what it claims to be. The identity is only
+worth the protection on that branch, which is the forge's configuration and not this platform's.
+
 ## Retention, and the thing retention does not solve
 
 Retention keeps the bundle. It does not keep the key that would let you prove the bundle was the

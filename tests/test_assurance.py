@@ -691,3 +691,75 @@ def test_a_run_with_no_human_in_it_has_no_separation_to_enforce(tmp_path):
     fact = duties(path)
     assert fact.held is True
     assert "no action in this run needed a human" in fact.detail
+
+
+# -------------------------------------------- the signature, checked rather than attached
+
+def signed_pair(tmp_path):
+    thing = tmp_path / "sbom.cdx.json"
+    thing.write_text('{"bomFormat": "CycloneDX", "components": []}', encoding="utf-8")
+    (tmp_path / ("sbom.cdx.json" + collect.SIGNATURE_SUFFIX)).write_text("{}", encoding="utf-8")
+    return thing
+
+
+def test_no_signature_beside_it_is_not_a_bad_signature(tmp_path):
+    thing = tmp_path / "sbom.cdx.json"
+    thing.write_text("{}", encoding="utf-8")
+    verified, detail = collect.verify_signature(thing)
+    assert verified is None
+    assert "no signature" in detail
+
+
+def test_no_signer_installed_is_not_a_bad_signature_either(tmp_path, monkeypatch):
+    """Nobody checked, which the bundle has to be able to say without reporting a failure."""
+    monkeypatch.setattr(collect.shutil, "which", lambda name: None)
+    verified, detail = collect.verify_signature(signed_pair(tmp_path))
+    assert verified is None
+    assert "not on PATH" in detail
+
+
+def test_the_check_names_whose_signature_it_will_accept(tmp_path, monkeypatch):
+    """The whole point. Verifying without an identity accepts anybody who can sign."""
+    seen = {}
+
+    def record(argv, **kwargs):
+        seen["argv"] = argv
+        return subprocess.CompletedProcess(argv, 0, "Verified OK", "")
+
+    monkeypatch.setattr(collect.shutil, "which", lambda name: "/usr/local/bin/cosign")
+    monkeypatch.setattr(collect.subprocess, "run", record)
+
+    verified, detail = collect.verify_signature(signed_pair(tmp_path))
+    assert verified is True
+
+    argv = seen["argv"]
+    who = collect.supply.signing()
+    assert argv[argv.index("--certificate-oidc-issuer") + 1] == who["issuer"]
+    assert argv[argv.index("--certificate-identity-regexp") + 1] == who["identity_regexp"]
+
+
+def test_a_signature_that_does_not_verify_is_not_held(tmp_path, monkeypatch):
+    monkeypatch.setattr(collect.shutil, "which", lambda name: "/usr/local/bin/cosign")
+    monkeypatch.setattr(collect.subprocess, "run",
+                        lambda argv, **k: subprocess.CompletedProcess(
+                            argv, 1, "", "error: no matching signatures"))
+
+    verified, detail = collect.verify_signature(signed_pair(tmp_path))
+    assert verified is False
+    assert "no matching signatures" in detail
+
+
+def test_an_unchecked_signature_reads_as_unevidenced_and_a_bad_one_as_not_held(evidence,
+                                                                               trail_path):
+    key = "supply.bill_of_materials_signed"
+
+    supply_json = json.loads((evidence / "supply.json").read_text(encoding="utf-8"))
+    supply_json["bill_of_materials"]["signature_verified"] = None
+    supply_json["bill_of_materials"]["signature_detail"] = "cosign is not on PATH"
+    (evidence / "supply.json").write_text(json.dumps(supply_json), encoding="utf-8")
+    assert collect.facts("run-1", evidence, trail_path)[key].state == "not_evidenced"
+
+    supply_json["bill_of_materials"]["signature_verified"] = False
+    supply_json["bill_of_materials"]["signature_detail"] = "did not verify"
+    (evidence / "supply.json").write_text(json.dumps(supply_json), encoding="utf-8")
+    assert collect.facts("run-1", evidence, trail_path)[key].state == "not_held"

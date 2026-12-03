@@ -57,4 +57,6 @@ Agent runtime, policy layer, audit trail and golden path. Python, Docker, OPA.
   `unmapped_because`. Silence about the mapping is refused at load. See D15.
 - `policy/compliance.rego` is the client's, not ours. It is replaced wholesale when
   their control set changes, so nothing in the runtime may depend on its contents.
+- A signature is verified against the identity in `supply/pinned.toml`, never merely
+  attached, and that pattern stays anchored at both ends. See D16.
 - Nothing in here may modify `policy/`.

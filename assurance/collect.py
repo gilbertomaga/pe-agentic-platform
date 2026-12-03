@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
@@ -55,6 +56,7 @@ PRODUCES = (
     "supply.image_pinned",
     "supply.policy_engine_verified",
     "supply.bill_of_materials",
+    "supply.bill_of_materials_signed",
     "security.no_committed_secrets",
     "security.image_free_of_fixable_vulnerabilities",
 )
@@ -115,7 +117,8 @@ def _supply(evidence: dict | None) -> dict[str, Fact]:
         missing = Fact(None, "no supply.json in the evidence directory")
         return {"supply.image_pinned": missing,
                 "supply.policy_engine_verified": missing,
-                "supply.bill_of_materials": missing}
+                "supply.bill_of_materials": missing,
+                "supply.bill_of_materials_signed": missing}
 
     image = evidence.get("image", "")
     sbom = evidence.get("bill_of_materials") or {}
@@ -134,6 +137,11 @@ def _supply(evidence: dict | None) -> dict[str, Fact]:
             bool(sbom.get("sha256")),
             f"{sbom.get('format', 'unknown format')}, {sbom.get('components', '?')} components, "
             f"sha256 {sbom.get('sha256', 'none')}" if sbom else "no bill of materials"),
+        # Verified rather than present. A signature nobody checks is a file, and the check has
+        # to name whose signature it will accept or it accepts anybody's. See D16.
+        "supply.bill_of_materials_signed": Fact(
+            sbom.get("signature_verified"),
+            sbom.get("signature_detail") or "nothing checked a signature on the bill of materials"),
     }
 
 
@@ -299,12 +307,51 @@ def supply_evidence(sbom: Path | None = None) -> dict:
 
     if sbom and sbom.exists():
         parsed = json.loads(sbom.read_text(encoding="utf-8"))
+        verified, detail = verify_signature(sbom)
         evidence["bill_of_materials"] = {
             "format": parsed.get("bomFormat", "unknown") + "-json",
             "components": len(parsed.get("components", [])),
             "sha256": supply.sha256_of(sbom),
+            "signature_verified": verified,
+            "signature_detail": detail,
         }
     return evidence
+
+
+#: Where a detached signature sits beside the thing it signs. One convention, so that whoever
+#: receives a bundle does not have to be told where to look.
+SIGNATURE_SUFFIX = ".sigstore.json"
+
+
+def verify_signature(signed: Path) -> tuple[bool | None, str]:
+    """Check the signature beside a file, against the identity this platform will accept.
+
+    Three outcomes rather than two, for the same reason everything else here has three. No
+    signer installed is not a bad signature, and neither is a missing signature file: both mean
+    nobody checked, and the bundle has to be able to say that instead of reporting a failure
+    somebody would then go and investigate.
+    """
+    signature = signed.with_name(signed.name + SIGNATURE_SUFFIX)
+    if not signature.exists():
+        return None, f"no signature beside {signed.name}"
+
+    signer = shutil.which("cosign")
+    if not signer:
+        return None, "cosign is not on PATH, so the signature beside it was not checked"
+
+    who = supply.signing()
+    done = subprocess.run(
+        [signer, "verify-blob", str(signed),
+         "--bundle", str(signature),
+         "--certificate-oidc-issuer", who["issuer"],
+         "--certificate-identity-regexp", who["identity_regexp"]],
+        capture_output=True, text=True)
+
+    if done.returncode != 0:
+        return False, (f"the signature beside {signed.name} did not verify against the "
+                       f"identity this platform accepts: {done.stderr.strip().splitlines()[-1]}"
+                       if done.stderr.strip() else "the signature did not verify")
+    return True, f"signed by {who['identity_regexp'].strip('^$')}, verified"
 
 
 def security_evidence(secrets: Path | None, image: Path | None, target: str = "",

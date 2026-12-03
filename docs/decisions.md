@@ -666,3 +666,58 @@ second account. That is a joiners and leavers problem and no policy file reaches
 also has no environments, so "evaluated against every environment" is a property of this control
 set it cannot demonstrate here; on the client's estate it is the same policy evaluated in the
 same pipeline, which is where that sentence becomes testable.
+
+
+## D16 · Signing what this platform produces, rather than waiting to build an image
+
+**2026-12-03 · supply chain, assurance, CI**
+
+Module 4 came back as a pass with a sentence attached: read strictly the security side lands at
+Developing, because there is no static analysis and no signing. The second half is this entry.
+
+D10 said that a digest is not a signature and that signing becomes real at the point the platform
+builds its own image. That was true and it was also an excuse. This platform has been producing
+two artifacts of its own since D11: a bill of materials of the image that ran, and an assurance
+bundle per change. Both are things somebody else receives and has no reason to trust. I was
+waiting to produce an image before signing anything, while already producing two artifacts worth
+signing.
+
+**Keyless, so there is nothing to lose.** The certificate is issued to the workflow's own identity
+for the length of the run and expires with it. There is no private key in a secret, no rotation,
+nothing that leaks when somebody forks the repository. The cost is that the identity is the
+workflow, which means the thing being trusted is "this file, on this branch, in this repository",
+and that is only worth something if the branch is protected. That is a property of the forge and
+not of this platform, and it is named here rather than assumed.
+
+**The verification names whose signature it will accept.** `supply/pinned.toml` carries the issuer
+and an identity pattern, and the pattern is anchored at both ends. Left open at the end it would
+accept a signature from any workflow in the repository, including one a pull request added, which
+is an attacker's favourite shape of mistake. A verification that accepts anybody is not a weaker
+verification, it is the absence of one with a tick beside it.
+
+**It is checked twice, and neither check is ceremony.** The build verifies the signature it has
+just produced, because a step that signs and never verifies has written a file and would not
+notice the day it stopped being verifiable. Then the collector verifies it again while assembling
+the evidence, and that is the check that reaches the bundle, because what belongs in an assurance
+case is a signature somebody checked rather than a signature somebody attached.
+
+**Three outcomes, as everywhere else here.** No signer installed and no signature beside the file
+both mean nobody checked, which is not the same as a signature that failed. Collapsing them would
+report a failure on every laptop without cosign and send somebody looking for a compromise that
+did not happen.
+
+**The bundle's signature cannot be a control inside the bundle.** The bundle is named by its own
+digest, so anything written into it changes what is being signed. Its signature travels beside it
+and the receipt records it, which is the same split that put the storage time in the receipt in
+D11: the bundle is about a change, the receipt is about the act of handing it over.
+
+**The recursion, named rather than glossed.** cosign arrives with a checksum and not a signature.
+Its own checksums are signed, and verifying that signature would need a working cosign, which is
+the thing being established. So the chain ends at a checksum, as it does for the policy engine and
+both scanners, and saying so is better than implying it goes further down than it does.
+
+**One control narrowed rather than closed.** DEMO-SC-04 claimed something about every artifact and
+now says only what is still true: the image that executes is not signed, because this platform
+consumes it rather than producing it. What this platform produces is signed. What it consumes is
+not. That gap closes with the image, and the image is what the zlib exception expiring on
+14 December is pointed at.

@@ -112,6 +112,13 @@ blocking = false
 # ------------------------------------------------- security, scanned on every change
 
 [[control]]
+id = "DEMO-SC-05"
+statement = "What the platform produces carries a publisher identity, and the platform verifies that identity rather than only attaching it."
+fact = "supply.bill_of_materials_signed"
+unmapped_because = "As DEMO-SC-01. Signing and provenance are absent from the available requirement set, which is itself worth raising: it is the clause a regulated client is most likely to have and this one does not."
+blocking = true
+
+[[control]]
 id = "DEMO-SE-01"
 statement = "Source is scanned for committed secrets across the repository's whole history, and a finding blocks."
 fact = "security.no_committed_secrets"
@@ -139,8 +146,8 @@ blocking = true
 
 [[control]]
 id = "DEMO-SC-04"
-statement = "Artifacts are signed by a named publisher identity and their provenance is attested."
-gap = "The base image is not signed by any publisher identity this platform can name, and verifying nothing against nobody is theatre with a green tick on it. This closes at the point the platform builds its own image. See docs/decisions.md D10."
+statement = "The image that executes is signed by a named publisher identity."
+gap = "This platform consumes a base image rather than producing one, and nothing signs that image under an identity this platform could name. It closes at the point the platform builds its own image, which is also what closes the zlib exception. Narrowed on 2026-12-03 from a claim about every artifact to the one that is still true: what this platform produces is now signed, and what it consumes is not. See docs/decisions.md D10 and D16."
 unmapped_because = "As DEMO-SC-01: the supply chain is absent from the available requirement set."
 blocking = false
 

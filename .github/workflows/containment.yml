@@ -22,6 +22,11 @@ on:
 jobs:
   containment:
     runs-on: ubuntu-latest
+    # The signing identity is the workflow itself. There is no private key anywhere to hold,
+    # rotate or lose, which is the whole argument for doing it this way. See docs/decisions.md D16.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       # The whole history, because the secret scan reads every commit. A secret is removed from
       # the tip and stays in the history, which is where anybody looking for one would look.
@@ -41,7 +46,7 @@ jobs:
           python - >> "$GITHUB_OUTPUT" <<'PY'
           from supply import verify
           print("image=" + verify.sandbox_image())
-          for name in ("opa", "trivy", "gitleaks"):
+          for name in ("opa", "trivy", "gitleaks", "cosign"):
               pin = getattr(verify, name)()
               print(f"{name}_url=" + pin["url"])
               print(f"{name}_sha256=" + pin["sha256"])
@@ -79,8 +84,16 @@ jobs:
           echo '${{ steps.pin.outputs.gitleaks_sha256 }}  gitleaks.tgz' | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks && sudo mv gitleaks /usr/local/bin/gitleaks
 
+          # The signer arrives with no signature of its own that this build can check, because
+          # checking it would need a working cosign. A checksum is what it gets, and saying so
+          # is better than implying the chain goes further down than it does.
+          curl -sSL -o cosign '${{ steps.pin.outputs.cosign_url }}'
+          echo '${{ steps.pin.outputs.cosign_sha256 }}  cosign' | sha256sum -c -
+          chmod +x cosign && sudo mv cosign /usr/local/bin/cosign
+
           trivy --version | head -1
           gitleaks version
+          cosign version --json | head -3
 
       # Both scanners report rather than decide, and the raw output stays on this runner. What
       # blocks the change is the control catalog reading the derived evidence, so the severity
@@ -117,6 +130,27 @@ jobs:
           format: cyclonedx-json
           output-file: sbom-sandbox-image.cdx.json
           upload-artifact: false
+
+      # Signing what this platform produces, which is what D10 said was missing and named as
+      # the place the line sits. Keyless: the certificate is issued to the workflow's own OIDC
+      # identity for the length of the run, so there is no key to hold and none to leak.
+      #
+      # It is verified here, immediately, against the identity in supply/pinned.toml. A build
+      # that signs and never checks has produced a file, and would not notice the day the
+      # signature stopped being verifiable. The collector verifies it a second time when it
+      # assembles the evidence, which is the check that reaches the bundle.
+      - name: Sign the bill of materials, and check the signature verifies
+        run: |
+          cosign sign-blob --yes             --bundle sbom-sandbox-image.cdx.json.sigstore.json             sbom-sandbox-image.cdx.json
+
+          python - <<'PY'
+          from supply import verify
+          who = verify.signing()
+          print("issuer=" + who["issuer"])
+          print("identity=" + who["identity_regexp"])
+          PY
+
+          cosign verify-blob sbom-sandbox-image.cdx.json             --bundle sbom-sandbox-image.cdx.json.sigstore.json             --certificate-oidc-issuer "$(python -c 'from supply import verify; print(verify.signing()["issuer"])')"             --certificate-identity-regexp "$(python -c 'from supply import verify; print(verify.signing()["identity_regexp"])')"
 
       # The report is written whether the suite passes or fails, because a failing suite is
       # evidence too and the bundle has to be able to say so.
@@ -189,6 +223,17 @@ jobs:
             --repository "${GITHUB_REPOSITORY}" \
             --build "${GITHUB_RUN_ID}"
 
+      # The bundle is what a risk function receives, so it is signed as well. Its signature
+      # cannot be a control inside it, for the obvious reason, so it travels beside it and the
+      # receipt records it. assurance/system-of-record.md has the command to check it.
+      - name: Sign the assurance bundle
+        if: always()
+        run: |
+          for bundle in bundles/*.json; do
+            [ -e "$bundle" ] || continue
+            cosign sign-blob --yes --bundle "$bundle.sigstore.json" "$bundle"
+          done
+
       - name: Keep the bundle and its evidence with the build that produced them
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -199,6 +244,7 @@ jobs:
             evidence/
             scans/trivy.json
             sbom-sandbox-image.cdx.json
+            sbom-sandbox-image.cdx.json.sigstore.json
           retention-days: 90
 
   # Landing the bundle somewhere this platform cannot reach back into. Steve's note on Module 3

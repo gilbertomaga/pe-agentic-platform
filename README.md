@@ -18,8 +18,14 @@ record carries the digest of the image the step ran on, inside the hash.
 
 **A supply chain fixed by content.** The sandbox image by digest, the policy engine by checksum,
 the build's actions by commit, all in `supply/pinned.toml` with the command that produced each
-value. The runtime refuses to start on an image that is named by tag. None of it is a signature,
-and `docs/decisions.md` D10 says where that line sits rather than leaving it to be assumed.
+value. The runtime refuses to start on an image that is named by tag.
+
+**What it produces is signed; what it consumes is not.** The bill of materials and every
+assurance bundle carry a detached signature, keyless, so there is no private key anywhere to hold
+or lose. The build verifies the signature it just made, and the collector verifies it again on the
+way into the bundle, because a signature nobody checks is a file. The verification names whose
+signature it will accept, anchored, since one that accepts anybody is the absence of one. The base
+image is still unsigned, and that is a declared gap rather than a rounded corner. See D10 and D16.
 
 **A quality gate that blocks.** A change may not leave more code untested than it found. The bar
 is uncovered lines rather than a percentage, because a percentage can be held level while

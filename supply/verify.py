@@ -129,6 +129,23 @@ def gitleaks(path: Path = PINNED) -> dict:
     return _release_tool("gitleaks", path)
 
 
+def cosign(path: Path = PINNED) -> dict:
+    """The signer the build is allowed to install."""
+    return _release_tool("cosign", path)
+
+
+def signing(path: Path = PINNED) -> dict:
+    """Who a signature has to be from before this platform calls it verified."""
+    pin = _load(path).get("signing", {})
+    for field in ("issuer", "identity_regexp"):
+        if not pin.get(field):
+            raise Unpinned(
+                f"{path} does not say which {field} a signature must carry. Verifying a "
+                "signature without saying whose it has to be accepts anybody's, which is the "
+                "same as not verifying it.")
+    return dict(pin)
+
+
 def sha256_of(path: Path) -> str:
     """The checksum of a file on disk, read in chunks because a release binary is not small."""
     digest = hashlib.sha256()

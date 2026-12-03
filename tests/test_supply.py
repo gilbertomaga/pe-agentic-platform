@@ -170,3 +170,29 @@ def test_the_build_verifies_the_policy_engine_it_downloads():
             f"{workflow.name} installs OPA from a moving URL")
         assert "sha256sum -c" in text or "sha256sum --check" in text, (
             f"{workflow.name} downloads OPA without checking what it got")
+
+
+def test_the_signer_is_pinned_like_everything_else_it_will_vouch_for():
+    pin = supply.cosign()
+    assert pin["version"].startswith("v")
+    assert HEX64.match(pin["sha256"])
+    assert pin["asset"] in pin["url"]
+
+
+def test_the_platform_says_whose_signature_it_will_accept():
+    """A verification that accepts anybody is the same as not verifying."""
+    who = supply.signing()
+    assert who["issuer"].startswith("https://")
+    assert who["identity_regexp"].startswith("^"), "unanchored at the start"
+    assert who["identity_regexp"].endswith("$"), (
+        "unanchored at the end, so any workflow in the repository would pass, "
+        "including one a pull request added")
+    assert "containment" in who["identity_regexp"], "it has to name the workflow"
+
+
+def test_a_pin_file_that_does_not_say_whose_signature_stops(tmp_path):
+    partial = tmp_path / "pinned.toml"
+    partial.write_text('[signing]\nissuer = "https://example"\n', encoding="utf-8")
+    with pytest.raises(supply.Unpinned) as refused:
+        supply.signing(partial)
+    assert "identity_regexp" in str(refused.value)
