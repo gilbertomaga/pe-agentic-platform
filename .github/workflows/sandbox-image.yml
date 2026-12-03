@@ -52,10 +52,13 @@ jobs:
           echo '${{ steps.pin.outputs.cosign_sha256 }}  cosign' | sha256sum -c -
           chmod +x cosign && sudo mv cosign /usr/local/bin/cosign
 
+      # The owner, not the actor. A structural test fails the build if any workflow here
+      # mentions who made the change, and a registry login is not a good enough reason to put
+      # the first exception into an invariant that only works while it has none.
       - name: Sign in to the registry
         run: |
           echo '${{ secrets.GITHUB_TOKEN }}' \
-            | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+            | docker login ghcr.io -u '${{ github.repository_owner }}' --password-stdin
 
       # Built and pushed in one step so the digest the registry returns is the digest of the
       # thing that was pushed, rather than one computed locally and hoped to match.
