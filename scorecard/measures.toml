@@ -10,6 +10,7 @@
 #   source       where the number comes from, specifically enough to go and check
 #   denominator  what it is a share of, or `denominator_absent` with the reason there is none
 #   baseline     what movement is measured against, so a number means better or worse than what
+#   client_baseline  the same, counted in the client's estate, or `client_baseline_absent`
 #   state        live, derivable or not_available
 #
 # Six of the seven entries below are the module's six performance measures. The seventh, the
@@ -17,6 +18,12 @@
 # moves first: a Builder who is about to leave does not stop using the platform, they start
 # keeping something beside it, and adoption holds steady while that happens. It is marked
 # `of_the_six = false` so nobody counts seven and wonders which six were meant.
+#
+# `client_baseline` is separate from `baseline` and fails separately, because the test this
+# scorecard is held to is that the six are benchmarked against the client's baseline and not
+# against the platform's own history. A measure showing only its own reads as though it had been.
+# Two of the six carry one. The other four say why not, in four different reasons, because one
+# blank field is read as whatever the reader already believes.
 #
 # `denominator` is the field that does the work. A coverage number with no stated denominator is
 # worse than no number, because it reads as complete. The same rule the control catalog applies to
@@ -43,7 +50,13 @@ north_star = true
 asks = "Do Builders come through the platform by choice, or do they go around it?"
 source = "golden_path.adoption, which counts provisioning records in the trail against agent directories that exist"
 denominator = "agents this host can see, widened only by an inventory file somebody supplies"
-baseline = "zero, on 2026-11-06, when there was no path to come through. The client side has a real one: the count of repositories already on the shared pipeline, taken from the estate in November 2026."
+baseline = "zero, on 2026-11-06, when there was no path to come through."
+client_baseline = """
+The repositories already on the shared pipeline, counted from the estate in November
+2026, against the ones running their own. That is the same question in the client's
+shape: how much work comes through the paved road by choice. It is a baseline for the
+measure rather than for this platform, because this platform does not run there.
+"""
 state = "live"
 note = """
 The number that means something is the second one, not the first. Counting who came through is
@@ -78,6 +91,11 @@ asks = "Are Builders standing up their own environments outside the platform?"
 source = "the second half of golden_path.adoption: agent directories with no provisioning record"
 denominator = "the same inventory, with the same limit"
 baseline = "two, the agents that exist here having never come through the path. Both are this platform's own fixtures, which is the kindest possible version of the number."
+client_baseline = """
+The pipeline families teams maintain beside the shared one. Seven exist where one paved
+road was intended, which is the shadow platform signal already at work in the estate and
+the clearest evidence that this measure is the one that moves first.
+"""
 state = "live"
 note = """
 Carried as its own measure rather than as a footnote on adoption, because it moves first. A
@@ -104,6 +122,12 @@ asks = "How many Builders can one platform engineer support, because the platfor
 source = ""
 denominator_absent = "There is nothing to be a share of. The ratio needs Builders, and the platform has one user who is also the person who built it."
 baseline_absent = "A baseline for a measure with no source would be a second invented number holding up the first."
+client_baseline_absent = """
+The same gap one layer out. A leverage ratio needs platform engineers on one side and
+Builders they support on the other, and the client has no platform team in that shape:
+the pipeline is maintained by the teams that use it. Writing a client baseline here
+would be inventing an org chart to hold up a number.
+"""
 state = "not_available"
 note = """
 This reads worst of the six and it should. A leverage ratio on a platform with one user is not a
@@ -125,7 +149,16 @@ name = "Velocity"
 asks = "Is work moving faster on the platform, and does a change that fails get fixed quickly?"
 source = "git history for authored times, the Actions API for run outcomes and durations, on pushes to the default branch"
 denominator = "every run of the blocking workflow on the default branch"
-baseline = "the first week this workflow existed, 6 to 12 November 2026. The client side has the stronger one: 3 of 7 pipeline families run no unit tests at any stage, and zero quality gate waits anywhere in the estate, both counted rather than remembered."
+baseline = "the first week this workflow existed, 6 to 12 November 2026."
+client_baseline = """
+The stronger of the two, because it was counted rather than remembered: 3 of 7 pipeline
+families run no unit tests at any stage, roughly 298 test classes in the shared family
+have never executed, and there are zero quality gate waits anywhere in the estate.
+
+That is a delivery system moving fast with nothing checking it, which is the condition
+this measure exists to tell apart from moving fast safely. The platform's own number
+cannot make that distinction, because it has one author and every gate on.
+"""
 state = "derivable"
 note = """
 The four DORA measures, and one of them has to be read with its limit stated.
@@ -150,6 +183,15 @@ asks = "Does an agent only ever do what it was allowed, inside a sandbox?"
 source = "the audit trail, and the containment controls in each assurance bundle"
 denominator = "agent actions that went through the runtime"
 baseline = "nothing, before Module 3. There was no runtime, so there was no denominator either, and that is the honest starting point rather than zero percent."
+client_baseline_absent = """
+The client runs no agentic workloads, so there is nothing yet whose containment could be
+counted. A zero here would read as a finding about their controls when it is a fact
+about what does not exist.
+
+The comparable question in their estate is a different measure: how much work runs with
+no gate in front of it at all. That number exists and is counted, and it is velocity's
+client baseline rather than this one's.
+"""
 state = "live"
 note = """
 This reads 100 percent and the interesting part is why. Nothing can execute outside the runtime,
@@ -174,6 +216,15 @@ asks = "When the platform fails the people using it, is it detected and fixed fa
 source = "the Actions API: the first red run of an incident, and the green one that ended it"
 denominator = "incidents, where consecutive red runs are one incident rather than several"
 baseline = "the first incident, 16 November 2026, 25 minutes from the first red run to the green one that ended it."
+client_baseline_absent = """
+Their incident practice is owned by a function this platform is not part of, and this
+platform does not run in their estate. An MTTR measured here is a repository restoring
+its own branch, which is not the same kind of thing as their service restoring itself,
+and benchmarking one against the other would make the comparison look done.
+
+It becomes comparable the day the platform runs work somebody there depends on, which
+is also the day the number starts meaning something.
+"""
 state = "derivable"
 note = """
 Three incidents so far and all three are real, which is worth stating because an MTTR assembled
@@ -197,7 +248,19 @@ name = "Assurance"
 asks = "Is every change evidenced against the controls, and is the evidence complete?"
 source = "the assurance bundle filed for each run: control states, blocking failures, and the exception register"
 denominator = "the controls in the catalog, currently 17"
-baseline = "12 controls on 16 November 2026, 10 held, 1 attested, 1 declared gap, with two findings carried under exception. The client side has no baseline and that is the finding: no control framework is published, so there is nothing to be benchmarked against yet."
+baseline = "12 controls on 16 November 2026, 10 held, 1 attested, 1 declared gap, with two findings carried under exception."
+client_baseline_absent = """
+This is the finding rather than a gap in the work. No control framework is published, so
+there is nothing to be benchmarked against. What exists instead is a numbered data
+protection requirement set on the engineering wiki, authored by somebody who has left,
+last edited in 2025, scoped to one product, with about twenty views. Four of fifteen
+controls map to it honestly and the other eleven state why they cannot.
+
+The questions that would produce a baseline are written and waiting on Security. Until
+they are answered the platform names what it can defend and says so in every bundle,
+which is a worse position than being benchmarked and a better one than implying it has
+been.
+"""
 state = "live"
 note = """
 The one measure that was instrumented before anybody asked for a scorecard, because Module 4

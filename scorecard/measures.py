@@ -6,7 +6,7 @@ share of, and what movement is measured against. This module loads it and refuse
 those is missing, for the same reason the control catalog refuses a control that says nothing
 about its framework mapping. Silence reads as whatever the reader assumes.
 
-Four things fail at load, and all four are failures rather than warnings.
+Five things fail at load, and all five are failures rather than warnings.
 
 A measure with no denominator and no stated reason there is none. A coverage number without its
 denominator is worse than no number: it reads as complete, and the reader supplies the missing
@@ -14,6 +14,12 @@ half from their own optimism.
 
 A measure with no baseline and no stated reason there is none. A number with nothing to compare
 it against cannot say better or worse, so it gets read as good because it was reported at all.
+
+A measure with no client baseline and no stated reason there is none, which is a separate field
+from the one above and fails separately. The module's own test is that the six are benchmarked
+to the client's baseline, and a measure showing only the platform's own reads as though it had
+been. Two of these have a client baseline and four do not, for four different reasons, and four
+reasons written out are worth more than one blank field that every reader fills in differently.
 
 A measure claiming `live` or `derivable` with no source, or `not_available` with one. Those are
 the two directions the same lie runs in: a number nobody can trace, and a source quietly ignored.
@@ -52,6 +58,8 @@ class Measure:
     denominator_absent: str
     baseline: str
     baseline_absent: str
+    client_baseline: str
+    client_baseline_absent: str
     note: str
     of_the_six: bool
     north_star: bool
@@ -59,6 +67,11 @@ class Measure:
     @property
     def has_denominator(self) -> bool:
         return bool(self.denominator)
+
+    @property
+    def benchmarked_to_the_client(self) -> bool:
+        """Whether movement here can be read against something counted in the client's estate."""
+        return bool(self.client_baseline)
 
     @property
     def reportable(self) -> bool:
@@ -124,6 +137,8 @@ def load(path: Path = DEFAULT_MEASURES) -> Map:
             denominator_absent=str(entry.get("denominator_absent", "")).strip(),
             baseline=str(entry.get("baseline", "")).strip(),
             baseline_absent=str(entry.get("baseline_absent", "")).strip(),
+            client_baseline=str(entry.get("client_baseline", "")).strip(),
+            client_baseline_absent=str(entry.get("client_baseline_absent", "")).strip(),
             note=str(entry.get("note", "")).strip(),
             of_the_six=bool(entry.get("of_the_six", False)),
             north_star=bool(entry.get("north_star", False)),
@@ -141,6 +156,12 @@ def load(path: Path = DEFAULT_MEASURES) -> Map:
         _one_of(measure.id, "baseline", measure.baseline, measure.baseline_absent,
                 "A number with nothing to compare it against cannot say better or worse, so it "
                 "gets read as good because somebody bothered to report it.")
+        _one_of(measure.id, "client_baseline",
+                measure.client_baseline, measure.client_baseline_absent,
+                "The test this scorecard is held to is that the measures are benchmarked to the "
+                "client's baseline, and one showing only the platform's own reads as though it "
+                "had been. Where there is nothing to benchmark against, the reason is the "
+                "evidence, and one blank field is read as whatever the reader already believes.")
 
         if measure.reportable and not measure.source:
             raise MeasureError(

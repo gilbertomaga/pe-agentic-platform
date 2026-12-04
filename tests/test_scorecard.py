@@ -101,6 +101,7 @@ def test_a_measure_on_the_map_with_no_reader_is_a_failure(the_map, runs, bundle,
                                     id="invented", name="Invented", asks="?", state="live",
                                     source="nowhere", denominator="nothing",
                                     denominator_absent="", baseline="none", baseline_absent="",
+                                    client_baseline="none", client_baseline_absent="",
                                     note="", of_the_six=False, north_star=False),))
     with pytest.raises(RuntimeError, match="invented"):
         report.assemble(extra, _Census(), runs, bundle, tmp_path / "none.jsonl")
@@ -220,6 +221,52 @@ def test_a_measure_with_no_baseline_and_no_reason_is_a_load_failure(tmp_path):
 
     with pytest.raises(measures_module.MeasureError, match="baseline"):
         measures_module.load(broken)
+
+
+def test_a_measure_with_no_client_baseline_and_no_reason_is_a_load_failure(tmp_path):
+    """The module's own test is benchmarked to the client's baseline, not to the platform's.
+
+    A measure carrying only its own history reads as though it had been benchmarked, and the
+    reader supplies the comparison. Where there is nothing to compare against, the reason is
+    the evidence, so it is a required field rather than a blank one.
+    """
+    text = measures_module.DEFAULT_MEASURES.read_text(encoding="utf-8")
+    start = text.index("client_baseline_absent = \"\"\"\nThe same gap one layer out")
+    end = text.index('"""', text.index("\n", start)) + 4
+    broken = tmp_path / "measures.toml"
+    broken.write_text(text[:start] + text[end:], encoding="utf-8")
+
+    with pytest.raises(measures_module.MeasureError, match="client_baseline"):
+        measures_module.load(broken)
+
+
+def test_a_measure_claiming_both_a_client_baseline_and_a_reason_for_none_is_refused(tmp_path):
+    text = measures_module.DEFAULT_MEASURES.read_text(encoding="utf-8")
+    broken = tmp_path / "measures.toml"
+    broken.write_text(
+        text.replace('client_baseline_absent = """\nThe same gap one layer out',
+                     'client_baseline = "somewhere"\nclient_baseline_absent = """\n'
+                     'The same gap one layer out', 1),
+        encoding="utf-8")
+
+    with pytest.raises(measures_module.MeasureError, match="client_baseline"):
+        measures_module.load(broken)
+
+
+def test_two_of_the_six_are_benchmarked_to_the_client_and_the_rest_say_why_not(the_map):
+    """Reported rather than required. The count is the finding, whichever way it goes."""
+    benchmarked = [m for m in the_map.six if m.benchmarked_to_the_client]
+    assert len(benchmarked) == 2
+    assert {m.id for m in benchmarked} == {"adoption", "velocity"}
+    for measure in the_map.six:
+        assert measure.client_baseline or measure.client_baseline_absent
+
+
+def test_the_card_says_how_many_are_benchmarked_to_the_client(the_map, runs, bundle, tmp_path):
+    readings = report.assemble(the_map, _Census(), runs, bundle, tmp_path / "none.jsonl")
+    card = report.render(the_map, readings, "2026-12-04")
+    assert "2 of the 6 are benchmarked against something counted in the client's estate" in card
+    assert "Nothing in the client's estate to benchmark against" in card
 
 
 def test_a_not_available_measure_that_names_a_source_is_a_load_failure(tmp_path):
@@ -381,6 +428,7 @@ state = "live"
 source = "the same place"
 denominator = "the same denominator"
 baseline = "the same baseline"
+client_baseline = "the same client baseline"
 """, encoding="utf-8")
     with pytest.raises(measures_module.MeasureError, match="duplicate measure ids"):
         measures_module.load(doubled)

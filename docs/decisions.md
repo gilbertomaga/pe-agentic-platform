@@ -968,6 +968,40 @@ healthiest possible reading and it is exactly what a machine with no agents on i
 measure whose best value and whose uninformative value are the same number has to say which one it
 is looking at, every time.
 
+**Added 2026-12-04: the client's baseline is its own field, and four of the six say why they have
+none.** The test this scorecard is held to is that the measures are benchmarked against the
+client's baseline, not against the platform's own first week. Both were in one `baseline` field,
+written as prose, with the client half present in three of them and absent in the rest without
+saying so. A measure carrying only its own history reads as though it had been benchmarked,
+because the reader supplies the comparison.
+
+So `client_baseline` is separate and fails separately, with the same one of two rule the
+denominator and the baseline already have. Two of the six carry one. Adoption: the repositories
+already on the shared pipeline against the ones running their own, which is the same question in
+the client's shape. Velocity: 3 of 7 pipeline families running no unit tests at any stage, roughly
+298 test classes in the shared family that have never executed, zero quality gate waits anywhere
+in the estate, all counted rather than remembered. That is a delivery system moving fast with
+nothing checking it, which is the condition this measure exists to tell apart from moving fast
+safely, and the platform's own number cannot make that distinction because it has one author and
+every gate on.
+
+The other four say why not, and the four reasons are different, which is the argument for writing
+four of them. Leverage has no client baseline for the same reason it has no source, one layer out:
+the ratio needs a platform team on one side and the client has none in that shape, so writing one
+would be inventing an org chart to hold up a number. Containment has none because the client runs
+no agentic workloads, and a zero would read as a finding about their controls when it is a fact
+about what does not exist. Reliability has none because an MTTR measured here is a repository
+restoring its own branch, which is not the same kind of thing as their service restoring itself,
+and benchmarking one against the other would make the comparison look done. Assurance has none
+and that one is the finding rather than a gap in the work: no control framework is published, what
+exists instead is a requirement set on the engineering wiki authored by somebody who has left and
+last edited in 2025, and the questions that would produce a baseline are written and waiting on
+their security function.
+
+The card prints the count. Two of six, with the names, and the reason under each of the other
+four. A blank field is read as whatever the reader already believes, and on a scorecard the thing
+the reader already believes is that somebody checked.
+
 
 ## D21 · An objective nobody agreed is a target, and calling it a service level is the failure
 

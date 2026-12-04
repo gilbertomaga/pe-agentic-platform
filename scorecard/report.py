@@ -311,6 +311,13 @@ def render(the_map: measures_module.Map, readings: dict[str, Reading], as_at: st
             "place among the six, because a gap at the end of a list of five is invisible. Every "
             "number carries the thing it is a share of.", ""]
 
+    benchmarked = [m for m in the_map.six if m.benchmarked_to_the_client]
+    out += [f"{len(benchmarked)} of the {len(the_map.six)} are benchmarked against something "
+            "counted in the client's estate rather than against this platform's own history: "
+            + ", ".join(m.name.lower() for m in benchmarked) + ". The rest name the reason "
+            "there is nothing to benchmark against, one reason each, because a measure showing "
+            "only its own baseline reads as though it had been benchmarked.", ""]
+
     out += ["| measure | reading | against | state |", "|---|---|---|---|"]
     for measure in the_map.six:
         reading = readings[measure.id]
@@ -360,6 +367,10 @@ def render(the_map: measures_module.Map, readings: dict[str, Reading], as_at: st
                     "every time.", "",
                     f"**Would be out of.** {reading.denominator}", "",
                     f"It becomes a number when there is {reading.needs}.", ""]
+        out += [f"**In the client's estate.** {measure.client_baseline}"
+                if measure.benchmarked_to_the_client
+                else f"**Nothing in the client's estate to benchmark against.** "
+                     f"{measure.client_baseline_absent}", ""]
         if measure.note:
             out += [measure.note, ""]
 
