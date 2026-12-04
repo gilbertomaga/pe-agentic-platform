@@ -1,0 +1,276 @@
+# The platform's roadmap: what was built, what was retired, and what is next.
+#
+# Every item names what put it there. `driven_by` is resolved when this file loads, against the
+# scorecard's measures, the feedback register, the incident register and the service levels. An
+# item pointing at nothing is a load failure, because an item with no evidence behind it is a
+# preference, and once a preference is written into a roadmap it is indistinguishable from a
+# need. The resolution is the same mechanism the incident response uses on the tests and workflow
+# steps it names, for the same reason: a document about the repository goes stale silently.
+#
+# `worth_to` is the priority, and it is not a score. A score invites arithmetic on numbers
+# somebody invented, and the arithmetic then carries an authority the numbers never had. Three
+# values, read as who receives the value rather than who does the work:
+#
+#   builder   somebody using the platform is better off
+#   client    the engagement is better off: evidence, assurance, risk
+#   platform  the platform team is better off and nobody else notices
+#
+# Platform work that removes a wait a Builder was sitting in is worth_to builder, by its effect.
+# Labelling by who does the work rather than who receives it is exactly how a platform backlog
+# fills with the platform team's own conveniences while every item still looks justified.
+#
+# The ordering rule is enforced rather than intended: among open items, nothing worth only to the
+# platform may be ranked above something worth to a Builder or the client. R-18 is the live case.
+# It is real friction, the platform team pays it on every change, and it sits last.
+#
+# States, and the distinction between two of them is the one that matters:
+#
+#   shipped    in the build. Needs the date and the commit
+#   retired    was shipped, and has been taken out. Needs what measured the decision
+#   cancelled  was never shipped. Needs the reason
+#   next       not started. Needs a rank and what it waits on
+#
+# Open items also carry `blocked_by`: platform, elsewhere, or nothing. That field is what
+# lets the flow report answer whether the platform team is the thing anybody waits on,
+# from the queue rather than from a sentence about the queue.
+#
+# Retiring something that was never shipped is cancelling, and calling it retirement is how a
+# platform claims a discipline it has not practised. The loader refuses `retired` without a ship
+# date for that reason, and nothing else about the two states differs.
+#
+# What `measured_by` is for: retiring on a hunch is the normal failure here, and it is invisible
+# afterwards because the thing is gone and nobody can check. An item may only be retired against
+# something that was counted or recorded.
+
+version = "1"
+system = "pe-agentic-platform"
+
+# ----------------------------------------------------------------------------- shipped
+#
+# Nine of the thirteen came from somebody outside this repository saying something. That ratio is
+# on the report, because it is the only evidence that the loop is a loop and not a plan.
+
+[[item]]
+id = "R-01"
+title = "A version gate that runs before anything can import tomllib"
+state = "shipped"
+worth_to = "builder"
+driven_by = "feedback:FB-01"
+shipped_on = "2026-11-12"
+commit = "0aadc64"
+note = """
+On both entry points, and written so that it still prints on 3.9 rather than failing to parse,
+which is the whole point: the message has to survive the interpreter it is warning about.
+"""
+
+[[item]]
+id = "R-02"
+title = "A refusal names the file and the block where its requirement is met"
+state = "shipped"
+worth_to = "builder"
+driven_by = "feedback:FB-02"
+shipped_on = "2026-11-12"
+commit = "0aadc64"
+
+[[item]]
+id = "R-03"
+title = "A gated action can be declared, and declaring is not granting"
+state = "shipped"
+worth_to = "builder"
+driven_by = "feedback:FB-03"
+shipped_on = "2026-11-12"
+commit = "0aadc64"
+note = """
+The one piece of this list that was a gap rather than friction. The path accepts a declared gated
+action and says it stays gated, and the human is named at run time, which is the only place a
+human can be named.
+"""
+
+[[item]]
+id = "R-04"
+title = "Provisioning lists every file it writes"
+state = "shipped"
+worth_to = "builder"
+driven_by = "feedback:FB-04"
+shipped_on = "2026-11-12"
+commit = "706ba44"
+
+[[item]]
+id = "R-05"
+title = "The arrival path is walked in CI on every push"
+state = "shipped"
+worth_to = "builder"
+driven_by = "feedback:FB-07"
+shipped_on = "2026-12-03"
+commit = "f3c9f8a"
+note = """
+The two commands the README puts in front of somebody arriving, run in that order against the
+plan the path actually writes. The suite tested every part and never tested the arrival, which is
+why a build green for weeks had three things in it that one afternoon found.
+"""
+
+[[item]]
+id = "R-06"
+title = "The supply chain pinned by content, with a bill of materials"
+state = "shipped"
+worth_to = "client"
+driven_by = "feedback:FB-08"
+shipped_on = "2026-11-16"
+commit = "467329a"
+
+[[item]]
+id = "R-07"
+title = "The evidence lands in a store the platform cannot reach back into"
+state = "shipped"
+worth_to = "client"
+driven_by = "feedback:FB-09"
+shipped_on = "2026-11-16"
+commit = "1a0c486"
+
+[[item]]
+id = "R-08"
+title = "Static analysis of the platform's own source, blocking"
+state = "shipped"
+worth_to = "client"
+driven_by = "feedback:FB-11"
+shipped_on = "2026-12-03"
+commit = "fbd7a6c"
+note = "Its first run found two contracts that were only asserted, so they vanished under -O."
+
+[[item]]
+id = "R-09"
+title = "Everything the platform produces is signed, and the signature is verified"
+state = "shipped"
+worth_to = "client"
+driven_by = "feedback:FB-12"
+shipped_on = "2026-12-03"
+commit = "8e13603"
+
+[[item]]
+id = "R-10"
+title = "The assurance case is generated from the argument and the catalog"
+state = "shipped"
+worth_to = "client"
+driven_by = "feedback:FB-13"
+shipped_on = "2026-12-03"
+commit = "ca66314"
+
+[[item]]
+id = "R-11"
+title = "Service levels that name who agreed them, or that nobody has"
+state = "shipped"
+worth_to = "builder"
+driven_by = "slo:SLO-05"
+shipped_on = "2026-12-03"
+commit = "41c6813"
+
+[[item]]
+id = "R-12"
+title = "Incidents discovered from the run history rather than declared"
+state = "shipped"
+worth_to = "client"
+driven_by = "incident:INC-02"
+shipped_on = "2026-12-03"
+commit = "2bb8d26"
+
+[[item]]
+id = "R-15"
+title = "Adoption refuses to report a share without a population to measure"
+state = "shipped"
+worth_to = "client"
+driven_by = "feedback:FB-15"
+shipped_on = "2026-12-03"
+commit = "536f8ab"
+note = """
+The census now reads `not comparable` rather than a percentage when it has no inventory, which is
+the same word the quality gate uses about coverage from a run that skipped tests.
+"""
+
+# ----------------------------------------------------------------------------- retired
+
+[[item]]
+id = "R-13"
+title = "Consuming somebody else's base image"
+state = "retired"
+worth_to = "client"
+driven_by = "feedback:FB-14"
+shipped_on = "2026-11-06"
+retired_on = "2026-12-03"
+commit = "16ab304"
+measured_by = """
+The image gate's own firing history: two blocks in seventeen days, both on a fix Debian had
+published and the upstream image had not taken, both parked in the exception register because
+waiting was the only response available. Two firings on one cause is not bad luck, and a register
+holding a position is the thing that becomes permanent.
+"""
+note = """
+Replaced rather than dropped: the platform builds the image it runs. This is the only retirement
+on this list, and it was retired against a counted history rather than against an opinion about
+whether anybody liked it.
+"""
+
+# ----------------------------------------------------------------------------- cancelled
+
+[[item]]
+id = "R-17"
+title = "Pin every package version in the sandbox image, for a reproducible build"
+state = "cancelled"
+worth_to = "client"
+driven_by = "feedback:FB-14"
+cancelled_because = """
+It would reintroduce exactly the problem R-13 exists to solve. A pinned package list is a list
+somebody updates by hand before a fix can reach the sandbox, which is the waiting again with more
+steps. What is fixed is the thing that executes, by digest, not the recipe that produced it.
+"""
+
+# ----------------------------------------------------------------------------- next
+#
+# Three items, and the rank order is the argument. Both Builder items sit above the one the
+# platform team would feel, and the platform team is the only party inconvenienced by that.
+
+[[item]]
+id = "R-14"
+title = "A second cold run, by somebody with no AI assistant"
+state = "next"
+rank = 1
+worth_to = "builder"
+driven_by = "feedback:FB-10"
+waiting_on = "somebody else's calendar"
+blocked_by = "elsewhere"
+note = """
+The first cold run was real and the person who did it said, unprompted, that their AI assistant
+read the source before executing, so points one and two would hit a human newcomer harder. That
+caveat is why this is still open: it is the one item on this list that no amount of care here can
+substitute for.
+"""
+
+[[item]]
+id = "R-16"
+title = "An inventory file, so adoption has a denominator wider than one host"
+state = "next"
+rank = 2
+worth_to = "builder"
+driven_by = "measure:adoption"
+waiting_on = "a second Builder, and somewhere to enumerate them"
+blocked_by = "elsewhere"
+note = """
+Nothing inside the platform can see an agent on somebody else's laptop or in another repository,
+and no code inside it ever could. Until something supplies the population, adoption reads `not
+comparable` and the shadow platform measure reads the same, which is correct and is not useful.
+"""
+
+[[item]]
+id = "R-18"
+title = "A coverage baseline per package rather than per file"
+state = "next"
+rank = 3
+worth_to = "platform"
+driven_by = "feedback:FB-16"
+waiting_on = "nothing. It is last because of what it is worth, not because it is blocked"
+blocked_by = "nothing"
+note = """
+Thirty one lines edited by hand in the same commit as every new module. It is real friction and
+the platform team is the only party that feels it, so it sits below both Builder items and will
+keep sitting there while either is open. This is the ordering rule costing something, which is
+the only state in which a rule is worth having.
+"""

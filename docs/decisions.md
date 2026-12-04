@@ -1146,3 +1146,122 @@ any size; the three entries in it describe a platform with no users. And the bud
 `stabilise` agreed with what was actually being built the day it first said so, which proves
 nothing. The honest test of an error budget is the first time the recommendation and the plan
 disagree.
+
+## D23 · A roadmap nothing checks is a list of preferences
+
+**2026-12-04 · product, flow**
+
+Everything else in this repository is checked against something. Measures name a source. Controls
+carry evidence. Incidents are reconciled against the forge. A roadmap is a list of sentences
+about what matters to users, written by the person holding the pen, and once it is written down
+a preference is indistinguishable from a need. It is the easiest document here to write
+dishonestly and the only one nothing was checking.
+
+**So every item names what put it there, and the name is resolved at load.** `driven_by` points
+at one of the four things in this repository that are already evidence: a scorecard measure, an
+entry in the feedback register, an incident, or a service level. An item pointing at nothing
+fails the build. This is the mechanism the incident response already uses on the tests and
+workflow steps it names, and it is here for the same reason: a document about the repository goes
+stale silently, and silence reads as still true.
+
+Twelve of the fourteen closed items were put there by somebody outside this repository. That
+ratio is on the document every run, because it is the only evidence the loop is a loop rather
+than a plan with a loop's name on it.
+
+**Value is who receives it, not who does the work.** `worth_to` is three words rather than a
+score, because a score invites arithmetic on numbers somebody invented and the arithmetic then
+carries an authority the numbers never had. Builder, client, platform. Platform work that removes
+a wait a Builder was sitting in is worth_to builder, by its effect. Labelling by who does the work
+is exactly how a platform backlog fills with the platform team's own conveniences while every
+item still looks justified.
+
+The ordering rule is enforced: among open items, nothing worth only to the platform may be ranked
+above something worth to a Builder or the client. R-18 is the live case and it is real. The
+coverage baseline is thirty one lines edited by hand in the same commit as every new module, the
+platform team pays that on every change, and nobody else can see it. It sits third, below two
+items that are blocked on other people's calendars, and it will keep sitting there while either
+is open. A rule that has never cost anything has never been tested.
+
+**Retiring and cancelling are different, and the loader will not let them blur.** `retired`
+requires a ship date, because taking out something nobody was ever offered is cancelling, and
+calling it retirement is how a platform claims a discipline it has not practised. There is a
+`cancelled` state, it costs nothing to use, and that is precisely why the distinction has to be
+enforced rather than left to good intentions.
+
+`retired` also requires `measured_by`. Retiring on a hunch is the normal failure, and it is
+invisible afterwards: the thing is gone, nobody can check, and the platform gets credit for a
+discipline it performed once by instinct.
+
+**One retirement, and it was measured.** Consuming somebody else's base image, shipped 6 November
+and retired 3 December against the image gate's own firing history: two blocks in seventeen days,
+both on a fix Debian had published and the upstream image had not taken, both parked in the
+exception register because waiting was the only response available. Two firings on one cause is
+not bad luck. One cancellation sits beside it, pinning every package version for a reproducible
+build, which would have reintroduced the waiting with more steps.
+
+**Feedback is a register with a disposition, not a collection.** Every entry either names the
+roadmap item it became or says why it was declined, and the loader refuses both and neither.
+Feedback with neither is feedback that was collected, and collecting is the easy half and the
+half that gets reported. Two of the sixteen entries were declined, with the reasons published:
+a path the platform does not choose, and a complaint the person withdrew in the same breath. A
+register where everything was accepted is a register nobody read critically.
+
+The entries are roles rather than names. This repository is public, so naming the people who ran
+it puts their names in it, and the incident register already refuses `who` for its own reason.
+The same rule in a second place, for a second reason.
+
+What is counted rather than failed on: thirteen entries came from people and three from the
+platform's own instruments. A platform that hears only from its instruments hears only what it
+already thought to measure, which is a comfortable kind of deafness, because the instruments
+agree with the person who chose them. The split is on the document so the day it tilts is visible.
+
+**The platform team's own flow, and the number the module refuses to produce.** The question is
+not how fast the platform team is. It is whether Builders are waiting on it, because a platform
+team that has become the thing people queue behind has turned a self service product back into a
+ticket desk, and from the inside that looks like being busy and useful.
+
+The queue half is structural: every open item says whether it is blocked by the platform team, by
+somebody else, or by nothing. Nothing is currently blocked by the platform team, and the document
+says in the same breath that this reads well and means little, because it is a queue with one
+person in it. Its only honest use is as the baseline the day a second person joins.
+
+The clock half comes from this workflow's own run history: written to green is the lead time,
+started to finished is the build. The build is ninety one percent of the platform team's own
+cycle, so the constraint on it is its own pipeline. Both numbers carry the same limit, which is
+that on a repository with one author and no review a lead time measures a person and a pipeline
+rather than a delivery system. The share is the part that survives the limit, because it is a
+ratio of two things measured the same way.
+
+And the one it will not produce. **How long a Builder waits is reported as not measurable, never
+as zero.** There has only ever been one user, so every wait statistic the code could compute is
+an empty set wearing a healthy number. This is exactly the trap the adoption census fell into on
+its first run in CI, where a clean runner with no agents on it produced a hundred percent
+adoption that was arithmetically correct and completely wrong. A measure whose best possible
+value and whose uninformative value are the same number has to say which of the two it is looking
+at, out loud, every time. `builder_wait` has no branch that returns a figure, two tests assert
+that no zero ever appears where the number would go, and breaking either one is the only way to
+make this platform claim nobody is waiting on it.
+
+**What I got wrong.** A test I wrote asserted `complaint in why` over a table of drivers where
+the valid rows had an empty complaint, and `"" in anything` is true. Nine cases, five of them
+passing unconditionally, in the test that proves the resolution rule works at all. It is the same
+family as the three tests that silently shared a name last week: a test that cannot fail is worse
+than a missing one, because the suite reports the thing as covered.
+
+The flow module also hard coded the committed roadmap, so the branch that reports a load failure
+could not be reached by any test. Coverage found it, the same way it found the shadowed test, and
+the fix was to give the command the same two arguments its sibling already took.
+
+And the first version of the cycle table printed a two minute lead time, a one minute build and a
+ninety one percent share, three numbers from one run that a reader cannot reconcile. Rounding
+rather than arithmetic, but it is the SLO-05 lesson again at a smaller size: two numbers from one
+run that do not add up is what somebody finds in a review, and it costs more than either number
+being wrong.
+
+**What this does not do.** It does not prioritise by value in any sense a product manager would
+recognise. Three words is not a model, and anything finer would be invented. It cannot tell
+whether an item was worth doing after it shipped, because that needs adoption and adoption needs
+a population. And the whole flow half is a baseline rather than a measurement: with one user
+there is no queue, no contention and no wait, and the most this can honestly do today is make
+sure that when those exist they are already instrumented and that nothing in the meantime reports
+their absence as health.

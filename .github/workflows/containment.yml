@@ -130,7 +130,7 @@ jobs:
         if: always()
         run: |
           mkdir -p scans
-          python -m bandit -r assurance golden_path policy quality runtime supply trail \
+          python -m bandit -r assurance golden_path policy product quality runtime supply trail \
             -f json -o scans/bandit.json -q || true
 
       - name: Scan the image that runs for known vulnerabilities
@@ -263,6 +263,17 @@ jobs:
             --out reliability/response.md \
             --json reliability/response.json
 
+      # A roadmap is the easiest document here to write dishonestly, because nothing checks it.
+      # Every item names what put it there, and this resolves those names against the scorecard's
+      # measures, the feedback register, the incident register and the service levels. An item
+      # driven by nothing fails the build, because an item with no evidence behind it is a
+      # preference, and a written preference reads exactly like a need.
+      - name: The roadmap is still driven by something that exists
+        run: |
+          python -m product.roadmap \
+            --out product/roadmap.md --json product/roadmap.json
+          cat product/roadmap.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: The assurance case still says what the platform does
         run: python -m assurance.case --check
 
@@ -357,6 +368,18 @@ jobs:
             --json reliability/budgets.json
           cat reliability/budgets.md >> "$GITHUB_STEP_SUMMARY"
 
+      # Is the platform team the thing anybody waits on. The queue half comes from the roadmap,
+      # the clock half from this workflow's own run history. The number it refuses to produce is
+      # how long a Builder waits: there is one user, so every wait it could compute is an empty
+      # set wearing a healthy number, and it prints the reason where the figure would go. That is
+      # the same trap the adoption census was caught in on its first run in CI.
+      - name: Whether the platform team is the queue
+        if: always()
+        run: |
+          python -m product.flow --runs scorecard/runs.json \
+            --out product/flow.md --json product/flow.json
+          cat product/flow.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep the bundle and its evidence with the build that produced them
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -373,6 +396,10 @@ jobs:
             reliability/incidents.json
             reliability/budgets.md
             reliability/budgets.json
+            product/roadmap.md
+            product/roadmap.json
+            product/flow.md
+            product/flow.json
             telemetry/
             scans/trivy.json
             scans/bandit.json

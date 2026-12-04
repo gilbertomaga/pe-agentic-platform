@@ -1,0 +1,219 @@
+# What the platform has been told, by people and by its own instruments.
+#
+# Append only. An entry is a record of something said or observed on a date, and editing one
+# afterwards turns the register into a summary of what the platform wishes it had heard. The
+# roadmap beside it is reordered constantly, which is why the two are separate files: a
+# reprioritisation should never have to touch the log of what was said.
+#
+# Every entry carries:
+#   from               person or instrument
+#   role               who said it, as a role, never a name
+#   on                 the date it was said or observed
+#   said               what they hit, in their words where they wrote them down
+#   became             the roadmap item it turned into, resolved at load
+#   declined_because   or the reason it did not, required when there is no item
+#
+# `became` and `declined_because` are exclusive, and one of them is required. Feedback with
+# neither is feedback that was collected, which is the failure this register exists to make
+# visible. Collecting is the easy half, and it is the half that gets reported.
+#
+# Roles rather than names, for two reasons pointing the same way. This repository is public, so
+# naming the people who ran it puts their names in it. And the incident register already refuses
+# to record `who` for its own reason, which is that a register naming people stops being filed
+# honestly. The same rule, in a second place, for a second reason.
+#
+# `from` is counted and published. A platform that hears only from its instruments hears only
+# what it already thought to measure, which is a comfortable kind of deafness: the instruments
+# agree with the person who chose them. The split is on the report, every run.
+
+version = "1"
+
+# --------------------------------------------------------------- the cold run, 12 November 2026
+#
+# One engineer who had never seen this repository, on macOS, which had never been tested. They
+# were given the commands and nothing else: not what the gates were, not what the policy said,
+# not what either run should print. They were asked for whatever their terminal produced and for
+# anything that annoyed them. Everything below is theirs.
+
+[[feedback]]
+id = "FB-01"
+from = "person"
+role = "an engineer who had never seen this repository"
+on = "2026-11-12"
+said = """
+python does not work on a stock Mac. There is no python command, and python3 is Apple's 3.9.6.
+With 3.9 you get a raw traceback, ModuleNotFoundError: No module named 'tomllib', not a message
+saying you need 3.11 or later. This is the most likely place a newcomer gives up.
+"""
+became = "R-01"
+
+[[feedback]]
+id = "FB-02"
+from = "person"
+role = "an engineer who had never seen this repository"
+on = "2026-11-12"
+said = """
+The failure message is a dead end. It says the action requires a named human approver but not
+where or how to name one. I found the answer in plan.toml, in a commented out block that nothing
+tells you to open.
+"""
+became = "R-02"
+
+[[feedback]]
+id = "FB-03"
+from = "person"
+role = "an engineer who had never seen this repository"
+on = "2026-11-12"
+said = """
+The approval route looks unreachable. The template says a gated action can run once somebody is
+named. But the runtime refuses anything not declared in the agent config, and the golden path
+refuses any gated action in it. So I cannot see how a gated action could ever be approved and
+run. If that is intended the template comment is misleading, and if it is not, it is a gap.
+"""
+became = "R-03"
+
+[[feedback]]
+id = "FB-04"
+from = "person"
+role = "an engineer who had never seen this repository"
+on = "2026-11-12"
+said = """
+Provisioning also creates a plan and a readme, but the output only names the folder. I had to
+list the directory to find them.
+"""
+became = "R-04"
+
+[[feedback]]
+id = "FB-05"
+from = "person"
+role = "an engineer who had never seen this repository"
+on = "2026-11-12"
+said = "The printed path is /private/tmp, which does not match the /tmp I changed into."
+declined_because = """
+That is a macOS symlink the operating system resolves, not a path this platform chooses. Printing
+a path the platform did not produce, to match what the shell showed, would be the platform lying
+about where it put a file in order to look tidier.
+"""
+
+[[feedback]]
+id = "FB-06"
+from = "person"
+role = "an engineer who had never seen this repository"
+on = "2026-11-12"
+said = "Nothing says the commands have to be run from the repository root."
+declined_because = """
+They noted in the same breath that the clone step covers it. Acting on feedback the person giving
+it had already withdrawn is how a backlog fills with work nobody asked for twice.
+"""
+
+[[feedback]]
+id = "FB-07"
+from = "person"
+role = "the person who built it, watching somebody else use it"
+on = "2026-11-12"
+said = """
+Three of the things they hit in an afternoon were in a build that had been green for weeks. The
+suite tested every part and never tested the arrival.
+"""
+became = "R-05"
+
+# --------------------------------------------------------- the assessor, November and December
+#
+# The pathway assessor, reading the hand ins. Not a user of the platform, which is the point:
+# this is the only reader so far who has no stake in the platform being good.
+
+[[feedback]]
+id = "FB-08"
+from = "person"
+role = "the pathway assessor"
+on = "2026-11-16"
+said = """
+The supply chain is the largest open risk and it is named as one. Pin the base image by digest,
+add a bill of materials, add signature checks.
+"""
+became = "R-06"
+
+[[feedback]]
+id = "FB-09"
+from = "person"
+role = "the pathway assessor"
+on = "2026-11-16"
+said = """
+The trail lives in a file inside the repository. An audit record held by the party being audited
+is worth that party's word. Show how it lands in a client's own audit store.
+"""
+became = "R-07"
+
+[[feedback]]
+id = "FB-10"
+from = "person"
+role = "the pathway assessor"
+on = "2026-11-16"
+said = """
+Get one person with no AI assistant to run the golden path cold. That is the difference between a
+real adoption signal and a well written caveat.
+"""
+became = "R-14"
+
+[[feedback]]
+id = "FB-11"
+from = "person"
+role = "the pathway assessor"
+on = "2026-12-03"
+said = "Put a blocking static analysis step on the platform's own code."
+became = "R-08"
+
+[[feedback]]
+id = "FB-12"
+from = "person"
+role = "the pathway assessor"
+on = "2026-12-03"
+said = "Sign or attest what the platform produces."
+became = "R-09"
+
+[[feedback]]
+id = "FB-13"
+from = "person"
+role = "the pathway assessor"
+on = "2026-12-03"
+said = "Turn the decision log into a standing assurance case a risk function can read."
+became = "R-10"
+
+# ------------------------------------------------------------------- what the instruments said
+#
+# Kept apart from the above and counted separately. These are the platform noticing something
+# about itself, which is useful and is not the same thing as somebody telling you.
+
+[[feedback]]
+id = "FB-14"
+from = "instrument"
+role = "the image scanning gate"
+on = "2026-12-03"
+said = """
+Fired twice in seventeen days on the same cause: a fix Debian had published and the upstream
+image had not taken. Both times the only response available was to wait, and both times the
+finding went into the exception register to hold the position.
+"""
+became = "R-13"
+
+[[feedback]]
+id = "FB-15"
+from = "instrument"
+role = "the adoption census"
+on = "2026-11-24"
+said = """
+Reported a hundred percent adoption on its first run in CI. A runner is a clean checkout: the
+build creates the agents, every one of them comes through the path, and the share is one.
+"""
+became = "R-15"
+
+[[feedback]]
+id = "FB-16"
+from = "instrument"
+role = "the coverage baseline"
+on = "2026-12-03"
+said = """
+Thirty one lines, one per file, edited by hand in the same commit as every new module. The
+platform team pays this cost and nobody else can see it.
+"""
+became = "R-18"
