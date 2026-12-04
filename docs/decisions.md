@@ -1178,9 +1178,9 @@ item still looks justified.
 The ordering rule is enforced: among open items, nothing worth only to the platform may be ranked
 above something worth to a Builder or the client. R-18 is the live case and it is real. The
 coverage baseline is thirty one lines edited by hand in the same commit as every new module, the
-platform team pays that on every change, and nobody else can see it. It sits third, below two
-items that are blocked on other people's calendars, and it will keep sitting there while either
-is open. A rule that has never cost anything has never been tested.
+platform team pays that on every change, and nobody else can see it. It sits last and it moved
+down a place the same day, because INC-04 put a client item in front of it. A rule that has never
+cost anything has never been tested, and this one costs something on the day it was written.
 
 **Retiring and cancelling are different, and the loader will not let them blur.** `retired`
 requires a ship date, because taking out something nobody was ever offered is cancelling, and

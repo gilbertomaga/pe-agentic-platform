@@ -21,7 +21,8 @@
 #
 # The ordering rule is enforced rather than intended: among open items, nothing worth only to the
 # platform may be ranked above something worth to a Builder or the client. R-18 is the live case.
-# It is real friction, the platform team pays it on every change, and it sits last.
+# It is real friction, the platform team pays it on every change, and it sits last. It moved from
+# third to fourth the day INC-04 put a client item in front of it, which is the rule working.
 #
 # States, and the distinction between two of them is the one that matters:
 #
@@ -260,10 +261,27 @@ comparable` and the shadow platform measure reads the same, which is correct and
 """
 
 [[item]]
+id = "R-19"
+title = "A scheduled image rebuild, with the pin still moved by a person"
+state = "next"
+rank = 3
+worth_to = "client"
+driven_by = "incident:INC-04"
+waiting_on = "nothing. It is one workflow change"
+blocked_by = "nothing"
+note = """
+INC-04 was the third firing of the image gate and the first the platform could answer by itself.
+Eight days passed between Debian publishing fixes and anybody rebuilding, because the rebuild
+happens when somebody runs it. A build on a clock closes that gap. The pin stays a human commit,
+because a rebuild that moves its own pin decides what the platform executes, which is the one
+thing the whole supply chain position exists to prevent.
+"""
+
+[[item]]
 id = "R-18"
 title = "A coverage baseline per package rather than per file"
 state = "next"
-rank = 3
+rank = 4
 worth_to = "platform"
 driven_by = "feedback:FB-16"
 waiting_on = "nothing. It is last because of what it is worth, not because it is blocked"

@@ -115,3 +115,39 @@ fix = """
 The bundle is built in the test from a fixture. The structural test is in `tests/test_quality.py`
 and the reasoning is recorded in D19 under what went wrong.
 """
+
+[[incident]]
+id = "INC-04"
+opened = "2026-12-04T09:29:22Z"
+restored_by = "768ce4e"
+severity = "blocking"
+what_happened = """
+Nothing could ship for six minutes. The image scanning control refused the change: six fixable
+findings at HIGH or CRITICAL in the sandbox image, two of them carried by no exception, so the
+bundle came back not_held and the build stopped.
+"""
+why = """
+Debian published fixes for packages in the image and the image predated them. The image is
+rebuilt when somebody runs the workflow, and nobody had run it since 3 December, so the gap
+between a published fix and the thing that executes was eight days wide.
+
+This is the third firing of this gate and the first one the platform could answer by itself. The
+previous two were the same cause with no response available, because the platform was consuming
+somebody else's image and waiting was the only move. That is what D17 retired.
+"""
+what_would_have_caught_it = """
+Nothing, and that is the honest answer. The gate is the detection: it fired on the day the
+finding appeared, which is what it is for. What would have shortened it is a scheduled rebuild,
+so the image is refreshed on a clock rather than when a build goes red.
+
+That is deliberately not built yet. A rebuild that runs itself produces a digest nobody reviewed,
+and the pin is the review. The shape that works is a scheduled build that publishes and signs,
+and a human commit that moves the pin, which is one change away and is on the roadmap rather
+than in this entry as a promise.
+"""
+fixed_by = "768ce4e"
+fix = """
+The image was rebuilt from the recipe this platform owns, signed by the workflow that built it,
+the signature verified, and the digest moved by hand in `supply/pinned.toml`. Six minutes, of
+which the build itself was most of it.
+"""
