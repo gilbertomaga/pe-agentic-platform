@@ -163,6 +163,18 @@ def test_the_whole_command_provisions_and_says_so(path_in_a_sandbox, capsys):
 
 
 @needs_opa
+def test_the_path_says_where_the_platform_s_own_health_is_published(path_in_a_sandbox, capsys):
+    """Health nobody is told about is health only its author reads.
+
+    It prints on the clear run and on the stopped one, and the stopped one is the reason: a
+    Builder who has just been refused is asking whether it was them or the platform, and that
+    is the one moment they will not go looking for a dashboard to answer it.
+    """
+    new_agent.main(["probe"])
+    assert new_agent.HEALTH in capsys.readouterr().out
+
+
+@needs_opa
 def test_a_provisioning_run_carries_its_verdict_on_the_span(path_in_a_sandbox):
     """SLO-03 tells a refusal from a crash by whether the span has a verdict. If provisioning
     stops writing one, the availability objective silently starts reading every run as a crash."""
@@ -175,7 +187,7 @@ def test_a_provisioning_run_carries_its_verdict_on_the_span(path_in_a_sandbox):
 
 
 @needs_opa
-def test_a_run_stopped_at_a_gate_still_carries_a_verdict(path_in_a_sandbox, tmp_path):
+def test_a_run_stopped_at_a_gate_still_carries_a_verdict(path_in_a_sandbox, tmp_path, capsys):
     """A stopped gate is the path working, so it is an answer. Only a crash is not."""
     workspace = new_agent.provision("probe", root=tmp_path)
     (workspace / "agent.toml").write_text(
@@ -184,6 +196,8 @@ def test_a_run_stopped_at_a_gate_still_carries_a_verdict(path_in_a_sandbox, tmp_
 
     assert new_agent.main(["probe"]) == 1
 
+    assert new_agent.HEALTH in capsys.readouterr().out, \
+        "the one moment a Builder asks whether it was them or the platform"
     span = next(s for s in telemetry.tracer().emitted if s.name == "provision")
     assert span.attributes["verdict"] == "stopped at a gate"
     assert span.status_code == telemetry.OK

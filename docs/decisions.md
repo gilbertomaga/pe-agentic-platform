@@ -1036,6 +1036,24 @@ normal use, so there was no bug, and they disagree the moment anything redirects
 Passing the root explicitly fixed it, and the tests that found it took the untested part of that
 command from thirty uncovered lines to eleven.
 
+**Added 2026-12-04: the platform says where its own health is, rather than publishing it and
+hoping.** The service levels, the incidents, the budgets, the scorecard and the roadmap are
+rendered into the summary of every build, which is the page somebody already lands on when their
+change is checked. That makes the health visible and leaves finding it as the reader's problem,
+and health nobody is told about is health only its author reads.
+
+So the golden path prints where it is, on the clear run and on the stopped one. The stopped one
+is the reason. A Builder who has just been refused is asking exactly one question, which is
+whether it was them or the platform, and that is the single moment they will not go looking for a
+dashboard to answer it. It is a signpost rather than a reading, deliberately: a local run has no
+history to measure against, and printing a number computed from one run would be the `not
+comparable` mistake again in a smaller place.
+
+What this still does not do is put a standing dashboard in front of anybody, and that is not an
+omission to fix by building one. A dashboard has an audience of one here, and building it would
+be the platform measuring itself for its own comfort. The build page is a real surface with real
+readers the day there is a second person, and the documents are already on it.
+
 ## D22 · Incidents are discovered, not declared, and a budget nobody can measure is not a full budget
 
 **2026-12-03 · reliability**

@@ -30,6 +30,16 @@ from trail import trail
 TEMPLATE = Path(__file__).with_name("template")
 AGENTS = Path(__file__).with_name("agents")
 
+#: What the platform says about its own health, to the person it just stopped. The service
+#: levels, the incidents, the error budgets and the scorecard are rendered into the summary of
+#: every build, which is the page somebody already lands on when their change is checked. This
+#: line is what connects the two, because health nobody is told about is health only its author
+#: reads. `observability/slos.toml` is what the numbers are held to and needs no Python.
+HEALTH = (
+    "The platform's own health, and the numbers it holds itself to, are published on every "
+    "build: Actions, the latest run, Summary. Read what they mean in observability/slos.toml."
+)
+
 #: Defaults the platform owns. A team does not set these. The image is deliberately not here:
 #: it lives in supply/pinned.toml, by digest, so there is exactly one place that says what runs.
 SANDBOX_DEFAULTS = {
@@ -203,6 +213,12 @@ def _provision_run(name: str, live: dict) -> int:
     print("\n" + ("GOLDEN PATH CLEAR, the agent is ready to run."
                   if cleared else
                   "STOPPED at a failing gate. The path does not continue past a red gate."))
+    # Where the platform's own health is, said by the platform rather than left to be found.
+    # A Builder who has just been stopped is asking whether it was them or the platform, and
+    # that is the one moment they will not go looking for a dashboard to answer it. The health
+    # is published on every build, so the answer exists; this is what makes it reachable from
+    # the place the question gets asked.
+    print(HEALTH)
     return 0 if cleared else 1
 
 
