@@ -18,10 +18,10 @@
 #
 # Signed by the workflow's own identity, verifiable without asking us for anything:
 #
-#   cosign verify ghcr.io/gilbertomaga/pe-agentic-platform/sandbox@sha256:ec76... #     --certificate-oidc-issuer https://token.actions.githubusercontent.com #     --certificate-identity-regexp '.../sandbox-image\.yml@refs/heads/master$'
+#   cosign verify ghcr.io/gilbertomaga/pe-agentic-platform/sandbox@sha256:ce2a... #     --certificate-oidc-issuer https://token.actions.githubusercontent.com #     --certificate-identity-regexp '.../sandbox-image\.yml@refs/heads/master$'
 repository = "ghcr.io/gilbertomaga/pe-agentic-platform/sandbox"
-digest = "sha256:ec7627529f614194a133f3e62ae0b97a6f9c15e197da8b0b347a007f9ca7502e"
-pinned_on = "2026-12-03"
+digest = "sha256:ce2a3f12448d1ef19747fe6df9146126b9de5e1fb59e8e9128fe9a3f9ddc02fe"
+pinned_on = "2026-12-04"
 
 [base_image]
 # What the sandbox image is built from, kept here so the chain is readable in one place rather
@@ -98,7 +98,7 @@ repository = "sigstore/cosign"
 version = "v3.1.6"
 asset = "cosign-linux-amd64"
 sha256 = "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
-pinned_on = "2026-12-03"
+pinned_on = "2026-12-04"
 
 [signing]
 # Who this platform will accept a signature from. A signature verifies against somebody, and a
