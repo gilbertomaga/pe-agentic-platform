@@ -512,3 +512,37 @@ def test_containment_at_full_beside_an_uncounted_shadow_is_surfaced(the_map, run
     readings = report.assemble(the_map, _Census(), runs, bundle, tmp_path / "none.jsonl")
     found = report.conflicts(readings)
     assert any("cannot go down" in c for c in found)
+
+
+# ------------------------------------------------------- a change nobody can judge yet, D24
+
+
+def test_a_run_still_in_flight_is_not_counted_as_a_change(the_map, runs):
+    """The workflow collects its own history while it is running, so its own run has no verdict.
+
+    Counting it is not a rounding error. It is a change in the denominator that nobody can
+    judge, and it is always exactly one.
+    """
+    reading = report.read_velocity(the_map["velocity"], runs + [_run(90, "")])
+    assert reading.numbers["runs"] == len(runs)
+    assert reading.numbers["in_flight"] == 1
+
+
+def test_velocity_and_the_green_share_add_up_over_the_same_history(the_map, runs):
+    """The test that would have caught what the assessor caught.
+
+    Change failure rate and the share of changes leaving the branch green are read side by side
+    by somebody who adds them. They came to 98 because one unfinished run sat in both
+    denominators. Neither number was wrong on its own, which is why only the pair showed it.
+    """
+    from observability import slo
+
+    # Enough settled runs to clear the floor the module reports on, plus the one in flight.
+    history = ([_run(i, "success") for i in range(8)]
+               + [_run(80, "failure"), _run(85, "failure"), _run(90, "")])
+    failed = report.read_velocity(the_map["velocity"], history).numbers
+    green = slo.measure(slo.load(), [], history)["SLO-05"]
+
+    assert green.comparable, "the fixture has to clear the observation floor to say anything"
+    assert failed["runs"] == green.observations == 10
+    assert failed["failed"] / failed["runs"] + green.attained == 1.0

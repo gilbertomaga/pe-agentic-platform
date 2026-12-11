@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from observability import telemetry
+from scorecard import collect
 
 DEFAULT_SLOS = Path(__file__).with_name("slos.toml")
 
@@ -250,7 +251,11 @@ def measure(levels: Levels, spans: list[telemetry.Span],
     # platform cannot see its own delivery history and the forge can, so it is passed in, and
     # when nobody passes it the objective reads as unobserved rather than as met.
     five = levels["SLO-05"]
-    branch = (runs or [])[-_window(five):]
+    # Through the same filter the velocity measure uses, and that is the whole reason it is in
+    # one place. A run still in flight is not a change that left the branch green and not one
+    # that did not, and the workflow collecting this history is itself in flight while it does
+    # it. Read the two measures side by side and they now add up. See docs/decisions.md D24.
+    branch = collect.settled(runs or [])[-_window(five):]
     status[five.id] = _status(
         five, sum(1 for r in branch if r.get("conclusion") == "success"), len(branch),
         "changes to the default branch")

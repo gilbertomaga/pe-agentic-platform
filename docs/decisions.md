@@ -1317,3 +1317,41 @@ a population. And the whole flow half is a baseline rather than a measurement: w
 there is no queue, no contention and no wait, and the most this can honestly do today is make
 sure that when those exist they are already instrumented and that nothing in the meantime reports
 their absence as health.
+
+## D24. Two measures that did not add up, and the one run in both denominators
+
+**2026-12-11.** The assessor read the Module 5 hand in and found that change failure rate said 17
+percent while SLO-05 said 81 percent of changes left the branch green. He guessed different
+windows and said it was worth a line explaining. It was not different windows, and the line would
+have been false.
+
+At the hand in build there were 42 runs: 34 green, 7 failed, and 1 with no conclusion at all. The
+containment workflow collects its own run history while it is still running, so its own run
+arrives in that history with no verdict yet. It sat in the denominator of both measures. 81 plus
+17 is 98, and the missing 2 percent is that one run. Reproduced exactly from the forge before
+anything was changed, because a guess about why two numbers disagree is how the wrong one gets
+fixed.
+
+**What counts as a change is now decided in one place.** `collect.settled()` keeps the runs that
+reached a verdict, and both the velocity measure and SLO-05 read the history through it. A run
+still in flight is not a change that failed and not a change that passed. The scorecard also
+publishes how many were set aside, because a filter nobody can see is the next thing to go wrong.
+
+**Why this is D23 again.** That one was two documents from one build disagreeing, because the run
+history was collected at the end of the workflow and read at two different moments. This one is
+two measures disagreeing because they each decided for themselves what a change was. Same shape:
+neither number was wrong on its own, and only the pair of them showed it. The first fix was to
+read the history once. This one is to define the population once.
+
+**What I got wrong, and it is the part worth keeping.** I had already written in the Module 5
+rationale that two numbers from one build not adding up is what somebody finds in a review, and
+that it costs more than either number being wrong. I wrote that about SLO-05 and the error
+budgets, shipped this in the same hand in, and did not look for the third instance. Writing the
+lesson down is not the same as applying it, and the test that now exists is the one that would
+have caught it: it asserts that the failure rate and the green share add up to one over the same
+history, which neither measure can assert about itself.
+
+**What this does not do.** It does not make the two numbers agree by construction, and it should
+not. They are different questions over the same population and they are allowed to move apart.
+What is enforced is that they are asked of the same population, so that a reader who adds them
+is not being misled by a filter one of them applied and the other did not.

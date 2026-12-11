@@ -28,6 +28,27 @@ from pathlib import Path
 #: a delivery measure, which is the specific misread this whole module is written against.
 UNRESOLVED = "commit not in this clone"
 
+#: The conclusions that make a run a change somebody can judge. Anything else, and in practice
+#: that means the empty string, is a run still in flight.
+VERDICTS = ("success", "failure")
+
+
+def settled(records: list[dict]) -> list[dict]:
+    """The runs that reached a verdict.
+
+    This exists because of one run, and it is always the same one. The workflow collects its own
+    history while it is still running, so its own row arrives here with no conclusion. Counting
+    it puts a change nobody can judge into the denominator, and the cost is not the rounding. It
+    is that two measures reading the same history then disagree by exactly that run: 81 percent
+    of changes left the branch green, 17 percent failed, and a reader who adds them gets 98.
+
+    That is the same failure as D23, where two documents from one build disagreed because the
+    history was read at the wrong moment. The fix there was to read it once. The fix here is to
+    agree what counts as a change, in one place, so that both measures reconcile in front of
+    somebody. See docs/decisions.md D24.
+    """
+    return [record for record in records if record.get("conclusion") in VERDICTS]
+
 
 def authored_at(sha: str) -> str:
     """When the change was written, which is where lead time starts."""

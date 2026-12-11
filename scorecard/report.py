@@ -32,6 +32,7 @@ from datetime import datetime
 from pathlib import Path
 
 from golden_path import adoption as adoption_module
+from scorecard import collect
 from scorecard import measures as measures_module
 from trail import trail
 
@@ -165,6 +166,11 @@ def incidents(runs: list[dict]) -> list[dict]:
 
 
 def read_velocity(measure, runs: list[dict]) -> Reading:
+    # A run still in flight is not a change that failed and not a change that passed, so it is
+    # not in the denominator. SLO-05 reads the same history through the same filter, which is
+    # the point: the two are read side by side and have to reconcile. See docs/decisions.md D24.
+    in_flight = len(runs) - len(collect.settled(runs))
+    runs = collect.settled(runs)
     failures = [r for r in runs if r["conclusion"] == "failure"]
     greens = [r for r in runs if r["conclusion"] == "success"]
     days = {r["started"][:10] for r in runs}
@@ -189,6 +195,7 @@ def read_velocity(measure, runs: list[dict]) -> Reading:
                    detail=detail,
                    numbers={"runs": len(runs), "failed": len(failures),
                             "cleared": len(greens), "active_days": len(days),
+                            "in_flight": in_flight,
                             "lead_time_median_minutes": round(median, 1) if median else None})
 
 
