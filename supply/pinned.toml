@@ -12,16 +12,21 @@
 # the image gate fired twice in seventeen days on the same cause: Debian published a fix, the
 # official image was not rebuilt against it, and there was no digest to move to.
 #
+# It has now fired four times, and the last two were after the platform started building this
+# image itself. Building it did not stop the findings arriving; it only made a clean digest
+# reachable on the day they do. What is left is the time between a fix being published and
+# somebody noticing, and nothing here shortens that. That is R-19, and INC-05 is why it moved.
+#
 # Built by .github/workflows/sandbox-image.yml, which publishes, signs and then prints this
 # digest and stops. It does not write this file. A pin is a number somebody looked at and
 # agreed to run, and a build that rewrites its own pin decides what the platform executes.
 #
 # Signed by the workflow's own identity, verifiable without asking us for anything:
 #
-#   cosign verify ghcr.io/gilbertomaga/pe-agentic-platform/sandbox@sha256:ce2a... #     --certificate-oidc-issuer https://token.actions.githubusercontent.com #     --certificate-identity-regexp '.../sandbox-image\.yml@refs/heads/master$'
+#   cosign verify ghcr.io/gilbertomaga/pe-agentic-platform/sandbox@sha256:29df... #     --certificate-oidc-issuer https://token.actions.githubusercontent.com #     --certificate-identity-regexp '.../sandbox-image\.yml@refs/heads/master$'
 repository = "ghcr.io/gilbertomaga/pe-agentic-platform/sandbox"
-digest = "sha256:ce2a3f12448d1ef19747fe6df9146126b9de5e1fb59e8e9128fe9a3f9ddc02fe"
-pinned_on = "2026-12-04"
+digest = "sha256:29df69891018f9b2f8f7e99b1ef788a539299e6060e0e665f1f1c7d0606de602"
+pinned_on = "2026-12-11"
 
 [base_image]
 # What the sandbox image is built from, kept here so the chain is readable in one place rather
