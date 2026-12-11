@@ -151,3 +151,43 @@ The image was rebuilt from the recipe this platform owns, signed by the workflow
 the signature verified, and the digest moved by hand in `supply/pinned.toml`. Six minutes, of
 which the build itself was most of it.
 """
+
+[[incident]]
+id = "INC-05"
+opened = "2026-12-11T14:24:25Z"
+restored_by = "6db4848"
+severity = "blocking"
+what_happened = """
+Nothing could ship. The image scanning control refused the change: two fixable findings at HIGH
+or CRITICAL in the sandbox image, one of them carried by no exception, so the bundle came back
+not_held and the build stopped. The change it blocked was unrelated to the image, which is the
+usual way this one arrives.
+"""
+why = """
+The same cause as INC-04, seven days later. Debian published fixes for packages in the image and
+the image predated them. The image is rebuilt when somebody runs the workflow, and nobody had run
+it since 4 December, so the gap between a published fix and the thing that executes was seven
+days wide again.
+
+This is the fourth firing of this gate and the second since the platform started building the
+image itself. Building it made a clean digest reachable on the day the findings appear, which is
+what D17 bought and it is worth having. It did not shorten the gap, because the gap is not about
+where the image comes from. It is the time between a fix being published and somebody noticing,
+and nothing in this platform is watching for that.
+"""
+what_would_have_caught_it = """
+A scheduled rebuild, which is R-19, which INC-04 put on the roadmap and ranked third.
+
+INC-04 said the gate is the detection and that what shortens this is a rebuild on a clock. That
+was right and it stayed a roadmap item, so the only thing that has changed since is that the
+prediction came true on schedule. The platform's own standard for acting on a pattern is written
+into D17: two firings on one cause is not bad luck. This is four, and two of them are after the
+item that fixes it was written down.
+"""
+fixed_by = "6db4848"
+fix = """
+The image was rebuilt from the recipe this platform owns, signed by the workflow that built it,
+the signature verified, and the digest moved by hand in `supply/pinned.toml`. The pin stays a
+human step for the reason D17 gives: a build that rewrites its own pin decides what the platform
+executes.
+"""
