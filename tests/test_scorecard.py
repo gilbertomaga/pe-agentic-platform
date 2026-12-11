@@ -546,3 +546,14 @@ def test_velocity_and_the_green_share_add_up_over_the_same_history(the_map, runs
     assert green.comparable, "the fixture has to clear the observation floor to say anything"
     assert failed["runs"] == green.observations == 10
     assert failed["failed"] / failed["runs"] + green.attained == 1.0
+
+
+def test_the_card_says_when_a_run_was_set_aside(the_map, runs):
+    """A filter nobody can see is the next thing to go wrong, which is the whole of D24."""
+    reading = report.read_velocity(the_map["velocity"], runs + [_run(90, "")])
+    assert "had not finished when this was read" in reading.detail
+    assert "not counted as a change either way" in reading.detail
+
+
+def test_the_card_stays_quiet_when_nothing_was_set_aside(the_map, runs):
+    assert "had not finished" not in report.read_velocity(the_map["velocity"], runs).detail

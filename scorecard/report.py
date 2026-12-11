@@ -190,6 +190,12 @@ def read_velocity(measure, runs: list[dict]) -> Reading:
               "to be misread.") if median is not None else (
               f"{len(greens)} changes cleared every gate across {len(days)} active days")
 
+    # Said to the reader and not only to the JSON. A denominator quietly smaller than the number
+    # of runs is the same shape of problem as the one this filter exists to fix.
+    if in_flight:
+        detail += (f" {in_flight} run{'s' if in_flight > 1 else ''} had not finished when this "
+                   "was read and so is not counted as a change either way, here or on SLO-05.")
+
     return Reading(measure,
                    value=f"{_pct(len(failures), len(runs))} of changes failed",
                    detail=detail,
